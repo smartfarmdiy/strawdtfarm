@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Loader2, Mail, Lock, User, Leaf, LogIn, UserPlus, KeyRound, ArrowLeft } from "lucide-react";
 import StrawberryIcon from "@/components/ui/StrawberryIcon";
 import { z } from "zod";
+import { sanitizeAuthError } from "@/lib/authErrors";
 
 const loginSchema = z.object({
   email: z.string().trim().email({ message: "กรุณาใส่อีเมลที่ถูกต้อง" }),
@@ -55,7 +56,7 @@ const Auth = () => {
       if (error) {
         toast({
           title: "เกิดข้อผิดพลาด",
-          description: error.message,
+          description: sanitizeAuthError(error),
           variant: "destructive",
         });
       }
@@ -102,7 +103,7 @@ const Auth = () => {
       if (error) {
         toast({
           title: "เกิดข้อผิดพลาด",
-          description: error.message,
+          description: sanitizeAuthError(error),
           variant: "destructive",
         });
       } else {
@@ -151,19 +152,11 @@ const Auth = () => {
 
         const { error } = await signIn(email, password);
         if (error) {
-          if (error.message.includes("Invalid login")) {
-            toast({
-              title: "เข้าสู่ระบบไม่สำเร็จ",
-              description: "อีเมลหรือรหัสผ่านไม่ถูกต้อง",
-              variant: "destructive",
-            });
-          } else {
-            toast({
-              title: "เกิดข้อผิดพลาด",
-              description: error.message,
-              variant: "destructive",
-            });
-          }
+          toast({
+            title: "เข้าสู่ระบบไม่สำเร็จ",
+            description: sanitizeAuthError(error),
+            variant: "destructive",
+          });
         } else {
           toast({
             title: "สำเร็จ!",
@@ -187,19 +180,11 @@ const Auth = () => {
 
         const { error } = await signUp(email, password, fullName);
         if (error) {
-          if (error.message.includes("already registered")) {
-            toast({
-              title: "ลงทะเบียนไม่สำเร็จ",
-              description: "อีเมลนี้ถูกใช้งานแล้ว",
-              variant: "destructive",
-            });
-          } else {
-            toast({
-              title: "เกิดข้อผิดพลาด",
-              description: error.message,
-              variant: "destructive",
-            });
-          }
+          toast({
+            title: "ลงทะเบียนไม่สำเร็จ",
+            description: sanitizeAuthError(error),
+            variant: "destructive",
+          });
         } else {
           toast({
             title: "ลงทะเบียนสำเร็จ!",

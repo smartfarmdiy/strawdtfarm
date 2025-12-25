@@ -8,6 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Loader2, Lock, Leaf, KeyRound, CheckCircle } from "lucide-react";
 import StrawberryIcon from "@/components/ui/StrawberryIcon";
 import { z } from "zod";
+import { sanitizeAuthError } from "@/lib/authErrors";
 
 const resetSchema = z.object({
   password: z.string().min(6, { message: "รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร" }),
@@ -67,7 +68,7 @@ const ResetPassword = () => {
       if (error) {
         toast({
           title: "เกิดข้อผิดพลาด",
-          description: error.message,
+          description: sanitizeAuthError(error),
           variant: "destructive",
         });
       } else {

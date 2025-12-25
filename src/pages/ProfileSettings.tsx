@@ -67,6 +67,9 @@ const ProfileSettings = () => {
     }
   };
 
+  // Allowed image extensions for avatar uploads
+  const ALLOWED_AVATAR_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !user) return;
@@ -91,10 +94,20 @@ const ProfileSettings = () => {
       return;
     }
 
+    // Extract and validate file extension
+    const fileExt = file.name.split(".").pop()?.toLowerCase();
+    if (!fileExt || !ALLOWED_AVATAR_EXTENSIONS.includes(fileExt)) {
+      toast({
+        title: "นามสกุลไฟล์ไม่ถูกต้อง",
+        description: "กรุณาเลือกไฟล์ jpg, jpeg, png, gif หรือ webp เท่านั้น",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setIsUploading(true);
 
     try {
-      const fileExt = file.name.split(".").pop();
       const fileName = `${user.id}/avatar.${fileExt}`;
 
       // Upload to storage
