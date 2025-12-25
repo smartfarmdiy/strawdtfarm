@@ -4,8 +4,10 @@ import StrawberryIcon from "@/components/ui/StrawberryIcon";
 import UploadZone from "@/components/UploadZone";
 import ResultDisplay from "@/components/ResultDisplay";
 import DetectionStats from "@/components/DetectionStats";
+import UserMenu from "@/components/UserMenu";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
@@ -26,6 +28,7 @@ const initialPercentages = CLASS_NAMES.reduce(
 
 const Index = () => {
   const { toast } = useToast();
+  const { user, loading } = useAuth();
   const [isProcessing, setIsProcessing] = useState(false);
   const [status, setStatus] = useState("พร้อมใช้งาน");
   const [imageSrc, setImageSrc] = useState<string>("");
@@ -170,7 +173,12 @@ const Index = () => {
 
       <div className="container mx-auto px-4 py-8 max-w-6xl">
         {/* Header */}
-        <header className="text-center mb-12 animate-slide-up">
+        <header className="text-center mb-12 animate-slide-up relative">
+          {/* User Menu - positioned top right */}
+          <div className="absolute right-0 top-0">
+            <UserMenu />
+          </div>
+          
           <div className="inline-flex items-center gap-3 mb-4">
             <StrawberryIcon className="w-14 h-14 animate-float" />
             <Leaf className="w-8 h-8 text-primary animate-float" style={{ animationDelay: "1s" }} />
