@@ -8,6 +8,7 @@ import UserMenu from "@/components/UserMenu";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
@@ -26,6 +27,12 @@ const initialPercentages = CLASS_NAMES.reduce(
   {} as Record<string, number>
 );
 
+// Allowed file types and size limits
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/jpg", "image/webp"];
+const ALLOWED_VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
+const MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10MB
+const MAX_VIDEO_SIZE = 100 * 1024 * 1024; // 100MB
+
 const Index = () => {
   const { toast } = useToast();
   const { user, loading } = useAuth();
@@ -36,8 +43,45 @@ const Index = () => {
   const [percentages, setPercentages] = useState(initialPercentages);
   const [hasResults, setHasResults] = useState(false);
 
+  // Get authorization headers
+  const getAuthHeaders = useCallback(async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    const token = session?.access_token;
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  }, []);
+
+  // Validate file type and size
+  const validateFile = useCallback(
+    (file: File, allowedTypes: string[], maxSize: number): string | null => {
+      if (!allowedTypes.includes(file.type)) {
+        return `ประเภทไฟล์ไม่รองรับ กรุณาใช้ไฟล์ ${allowedTypes.map(t => t.split('/')[1]).join(', ')}`;
+      }
+      if (file.size > maxSize) {
+        const maxSizeMB = Math.round(maxSize / (1024 * 1024));
+        return `ไฟล์มีขนาดใหญ่เกินไป (สูงสุด ${maxSizeMB}MB)`;
+      }
+      // Sanitize filename check - reject suspicious patterns
+      if (/[<>:"/\\|?*\x00-\x1f]/.test(file.name) || file.name.includes('..')) {
+        return "ชื่อไฟล์ไม่ถูกต้อง";
+      }
+      return null;
+    },
+    []
+  );
+
   const handleImageUpload = useCallback(
     async (file: File) => {
+      // Validate file before upload
+      const validationError = validateFile(file, ALLOWED_IMAGE_TYPES, MAX_IMAGE_SIZE);
+      if (validationError) {
+        toast({
+          title: "ไฟล์ไม่ถูกต้อง",
+          description: validationError,
+          variant: "destructive",
+        });
+        return;
+      }
+
       setIsProcessing(true);
       setStatus("กำลังอัปโหลดภาพ...");
       setImageSrc("");
@@ -47,8 +91,10 @@ const Index = () => {
       formData.append("image", file);
 
       try {
+        const authHeaders = await getAuthHeaders();
         const response = await fetch(`${API_BASE_URL}/upload_image`, {
           method: "POST",
+          headers: authHeaders,
           body: formData,
         });
 
@@ -77,11 +123,22 @@ const Index = () => {
         setIsProcessing(false);
       }
     },
-    [toast]
+    [toast, validateFile, getAuthHeaders]
   );
 
   const handleVideoUpload = useCallback(
     async (file: File) => {
+      // Validate file before upload
+      const validationError = validateFile(file, ALLOWED_VIDEO_TYPES, MAX_VIDEO_SIZE);
+      if (validationError) {
+        toast({
+          title: "ไฟล์ไม่ถูกต้อง",
+          description: validationError,
+          variant: "destructive",
+        });
+        return;
+      }
+
       setIsProcessing(true);
       setStatus("กำลังอัปโหลดวิดีโอ...");
       setImageSrc("");
@@ -91,8 +148,10 @@ const Index = () => {
       formData.append("video", file);
 
       try {
+        const authHeaders = await getAuthHeaders();
         const response = await fetch(`${API_BASE_URL}/upload_video`, {
           method: "POST",
+          headers: authHeaders,
           body: formData,
         });
 
@@ -104,11 +163,16 @@ const Index = () => {
           // Start polling for detection counts
           const pollInterval = setInterval(async () => {
             try {
-              const countsRes = await fetch(`${API_BASE_URL}/detection_counts`);
+              const pollAuthHeaders = await getAuthHeaders();
+              const countsRes = await fetch(`${API_BASE_URL}/detection_counts`, {
+                headers: pollAuthHeaders,
+              });
               const counts = await countsRes.json();
               setPercentages(counts);
 
-              const finalRes = await fetch(`${API_BASE_URL}/final_counts`);
+              const finalRes = await fetch(`${API_BASE_URL}/final_counts`, {
+                headers: pollAuthHeaders,
+              });
               const finalData = await finalRes.json();
 
               if (finalData.complete) {
@@ -138,7 +202,7 @@ const Index = () => {
         });
       }
     },
-    [toast]
+    [toast, validateFile, getAuthHeaders]
   );
 
   const handleCameraStart = useCallback(() => {
@@ -150,7 +214,11 @@ const Index = () => {
 
   const handleClear = useCallback(async () => {
     try {
-      await fetch(`${API_BASE_URL}/stop_stream`, { method: "POST" });
+      const authHeaders = await getAuthHeaders();
+      await fetch(`${API_BASE_URL}/stop_stream`, { 
+        method: "POST",
+        headers: authHeaders,
+      });
     } catch (e) {
       console.error("Stop stream error:", e);
     }
@@ -161,7 +229,7 @@ const Index = () => {
     setStatus("พร้อมใช้งาน");
     setIsProcessing(false);
     setHasResults(false);
-  }, []);
+  }, [getAuthHeaders]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-accent/20 to-background">
