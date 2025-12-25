@@ -14,6 +14,39 @@ export type Database = {
   }
   public: {
     Tables: {
+      detection_history: {
+        Row: {
+          confidence: number
+          created_at: string
+          disease_name: string
+          id: string
+          image_url: string | null
+          notes: string | null
+          severity: string | null
+          user_id: string
+        }
+        Insert: {
+          confidence: number
+          created_at?: string
+          disease_name: string
+          id?: string
+          image_url?: string | null
+          notes?: string | null
+          severity?: string | null
+          user_id: string
+        }
+        Update: {
+          confidence?: number
+          created_at?: string
+          disease_name?: string
+          id?: string
+          image_url?: string | null
+          notes?: string | null
+          severity?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null

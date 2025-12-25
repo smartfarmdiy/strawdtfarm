@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { User, LogOut, Shield, Settings } from "lucide-react";
+import { User, LogOut, Shield, Settings, History } from "lucide-react";
 
 interface Profile {
   full_name: string | null;
@@ -138,6 +138,13 @@ const UserMenu = () => {
             <span>Admin Dashboard</span>
           </DropdownMenuItem>
         )}
+        <DropdownMenuItem
+          className="cursor-pointer"
+          onClick={() => navigate("/history")}
+        >
+          <History className="mr-2 h-4 w-4" />
+          <span>ประวัติการตรวจจับ</span>
+        </DropdownMenuItem>
         <DropdownMenuItem
           className="cursor-pointer"
           onClick={() => navigate("/profile")}
