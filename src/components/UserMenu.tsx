@@ -138,7 +138,10 @@ const UserMenu = () => {
             <span>Admin Dashboard</span>
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem className="cursor-pointer">
+        <DropdownMenuItem
+          className="cursor-pointer"
+          onClick={() => navigate("/profile")}
+        >
           <Settings className="mr-2 h-4 w-4" />
           <span>ตั้งค่าโปรไฟล์</span>
         </DropdownMenuItem>
