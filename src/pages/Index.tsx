@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { Leaf, AlertCircle, CheckCircle2 } from "lucide-react";
 import StrawberryIcon from "@/components/ui/StrawberryIcon";
 import UploadZone from "@/components/UploadZone";
@@ -33,6 +33,35 @@ const ALLOWED_VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10MB
 const MAX_VIDEO_SIZE = 100 * 1024 * 1024; // 100MB
 
+// Request timeout and rate limiting
+const REQUEST_TIMEOUT_MS = 30000; // 30 seconds
+const UPLOAD_DEBOUNCE_MS = 1000; // 1 second debounce between uploads
+
+// Fetch with timeout wrapper
+const fetchWithTimeout = async (
+  url: string,
+  options: RequestInit,
+  timeoutMs: number = REQUEST_TIMEOUT_MS
+): Promise<Response> => {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  
+  try {
+    const response = await fetch(url, {
+      ...options,
+      signal: controller.signal,
+    });
+    clearTimeout(timeoutId);
+    return response;
+  } catch (error) {
+    clearTimeout(timeoutId);
+    if (error instanceof Error && error.name === 'AbortError') {
+      throw new Error('การเชื่อมต่อหมดเวลา กรุณาลองใหม่อีกครั้ง');
+    }
+    throw error;
+  }
+};
+
 const Index = () => {
   const { toast } = useToast();
   const { user, loading } = useAuth();
@@ -42,6 +71,10 @@ const Index = () => {
   const [videoSrc, setVideoSrc] = useState<string>("");
   const [percentages, setPercentages] = useState(initialPercentages);
   const [hasResults, setHasResults] = useState(false);
+  
+  // Rate limiting refs
+  const lastUploadTime = useRef<number>(0);
+  const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   // Get authorization headers
   const getAuthHeaders = useCallback(async () => {
@@ -49,6 +82,34 @@ const Index = () => {
     const token = session?.access_token;
     return token ? { Authorization: `Bearer ${token}` } : {};
   }, []);
+
+  // Check rate limit
+  const checkRateLimit = useCallback((): boolean => {
+    const now = Date.now();
+    if (now - lastUploadTime.current < UPLOAD_DEBOUNCE_MS) {
+      toast({
+        title: "กรุณารอสักครู่",
+        description: "โปรดรอก่อนอัปโหลดไฟล์ใหม่",
+        variant: "destructive",
+      });
+      return false;
+    }
+    lastUploadTime.current = now;
+    return true;
+  }, [toast]);
+
+  // Handle auth errors specifically
+  const handleAuthError = useCallback((response: Response) => {
+    if (response.status === 401 || response.status === 403) {
+      toast({
+        title: "การยืนยันตัวตนล้มเหลว",
+        description: "กรุณาเข้าสู่ระบบใหม่อีกครั้ง",
+        variant: "destructive",
+      });
+      return true;
+    }
+    return false;
+  }, [toast]);
 
   // Validate file type and size
   const validateFile = useCallback(
@@ -71,6 +132,9 @@ const Index = () => {
 
   const handleImageUpload = useCallback(
     async (file: File) => {
+      // Rate limit check
+      if (!checkRateLimit()) return;
+
       // Validate file before upload
       const validationError = validateFile(file, ALLOWED_IMAGE_TYPES, MAX_IMAGE_SIZE);
       if (validationError) {
@@ -92,11 +156,18 @@ const Index = () => {
 
       try {
         const authHeaders = await getAuthHeaders();
-        const response = await fetch(`${API_BASE_URL}/upload_image`, {
+        const response = await fetchWithTimeout(`${API_BASE_URL}/upload_image`, {
           method: "POST",
           headers: authHeaders,
           body: formData,
         });
+
+        // Handle auth errors
+        if (handleAuthError(response)) {
+          setIsProcessing(false);
+          setStatus("เกิดข้อผิดพลาด");
+          return;
+        }
 
         const data = await response.json();
 
@@ -123,11 +194,14 @@ const Index = () => {
         setIsProcessing(false);
       }
     },
-    [toast, validateFile, getAuthHeaders]
+    [toast, validateFile, getAuthHeaders, checkRateLimit, handleAuthError]
   );
 
   const handleVideoUpload = useCallback(
     async (file: File) => {
+      // Rate limit check
+      if (!checkRateLimit()) return;
+
       // Validate file before upload
       const validationError = validateFile(file, ALLOWED_VIDEO_TYPES, MAX_VIDEO_SIZE);
       if (validationError) {
@@ -149,44 +223,64 @@ const Index = () => {
 
       try {
         const authHeaders = await getAuthHeaders();
-        const response = await fetch(`${API_BASE_URL}/upload_video`, {
+        const response = await fetchWithTimeout(`${API_BASE_URL}/upload_video`, {
           method: "POST",
           headers: authHeaders,
           body: formData,
-        });
+        }, 60000); // 60 second timeout for video uploads
+
+        // Handle auth errors
+        if (handleAuthError(response)) {
+          setIsProcessing(false);
+          setStatus("เกิดข้อผิดพลาด");
+          return;
+        }
 
         if (response.ok) {
           setStatus("กำลังประมวลผลวิดีโอ...");
           setVideoSrc(`${API_BASE_URL}/video_feed?${Date.now()}`);
           setHasResults(true);
 
+          // Clear any existing poll interval
+          if (pollIntervalRef.current) {
+            clearInterval(pollIntervalRef.current);
+          }
+
           // Start polling for detection counts
-          const pollInterval = setInterval(async () => {
+          pollIntervalRef.current = setInterval(async () => {
             try {
               const pollAuthHeaders = await getAuthHeaders();
-              const countsRes = await fetch(`${API_BASE_URL}/detection_counts`, {
+              const countsRes = await fetchWithTimeout(`${API_BASE_URL}/detection_counts`, {
                 headers: pollAuthHeaders,
-              });
+              }, 5000);
+              
+              if (handleAuthError(countsRes)) {
+                if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+                setIsProcessing(false);
+                return;
+              }
+              
               const counts = await countsRes.json();
               setPercentages(counts);
 
-              const finalRes = await fetch(`${API_BASE_URL}/final_counts`, {
+              const finalRes = await fetchWithTimeout(`${API_BASE_URL}/final_counts`, {
                 headers: pollAuthHeaders,
-              });
+              }, 5000);
+              
               const finalData = await finalRes.json();
 
               if (finalData.complete) {
                 setPercentages(finalData.percentages);
                 setStatus("ประมวลผลวิดีโอสำเร็จ");
                 setIsProcessing(false);
-                clearInterval(pollInterval);
+                if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
                 toast({
                   title: "สำเร็จ!",
                   description: "ประมวลผลวิดีโอเรียบร้อยแล้ว",
                 });
               }
             } catch (e) {
-              console.error("Polling error:", e);
+              // Silently handle polling errors
             }
           }, 500);
         } else {
@@ -202,7 +296,7 @@ const Index = () => {
         });
       }
     },
-    [toast, validateFile, getAuthHeaders]
+    [toast, validateFile, getAuthHeaders, checkRateLimit, handleAuthError]
   );
 
   const handleCameraStart = useCallback(() => {
@@ -213,14 +307,20 @@ const Index = () => {
   }, [toast]);
 
   const handleClear = useCallback(async () => {
+    // Clear any polling interval
+    if (pollIntervalRef.current) {
+      clearInterval(pollIntervalRef.current);
+      pollIntervalRef.current = null;
+    }
+
     try {
       const authHeaders = await getAuthHeaders();
-      await fetch(`${API_BASE_URL}/stop_stream`, { 
+      await fetchWithTimeout(`${API_BASE_URL}/stop_stream`, { 
         method: "POST",
         headers: authHeaders,
-      });
+      }, 5000);
     } catch (e) {
-      console.error("Stop stream error:", e);
+      // Silently handle stop stream errors
     }
 
     setImageSrc("");
