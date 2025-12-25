@@ -1,11 +1,251 @@
-// Update this page (the content is just a fallback if you fail to update the page)
+import { useState, useCallback } from "react";
+import { Leaf, AlertCircle, CheckCircle2 } from "lucide-react";
+import StrawberryIcon from "@/components/ui/StrawberryIcon";
+import UploadZone from "@/components/UploadZone";
+import ResultDisplay from "@/components/ResultDisplay";
+import DetectionStats from "@/components/DetectionStats";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
+
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
+const CLASS_NAMES = [
+  "Anthracnose Fruit Rot",
+  "Gray Mold",
+  "Powdery Mildew Fruit",
+  "Powdery Mildew Leaf",
+  "Ripe",
+  "Unripe",
+  "Rotten",
+];
+
+const initialPercentages = CLASS_NAMES.reduce(
+  (acc, name) => ({ ...acc, [name]: 0 }),
+  {} as Record<string, number>
+);
 
 const Index = () => {
+  const { toast } = useToast();
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [status, setStatus] = useState("พร้อมใช้งาน");
+  const [imageSrc, setImageSrc] = useState<string>("");
+  const [videoSrc, setVideoSrc] = useState<string>("");
+  const [percentages, setPercentages] = useState(initialPercentages);
+  const [hasResults, setHasResults] = useState(false);
+
+  const handleImageUpload = useCallback(
+    async (file: File) => {
+      setIsProcessing(true);
+      setStatus("กำลังอัปโหลดภาพ...");
+      setImageSrc("");
+      setVideoSrc("");
+
+      const formData = new FormData();
+      formData.append("image", file);
+
+      try {
+        const response = await fetch(`${API_BASE_URL}/upload_image`, {
+          method: "POST",
+          body: formData,
+        });
+
+        const data = await response.json();
+
+        if (response.ok && !data.error) {
+          setStatus("ประมวลผลภาพสำเร็จ");
+          setImageSrc(`${API_BASE_URL}${data.image_url}`);
+          setPercentages(data.percentages);
+          setHasResults(true);
+          toast({
+            title: "สำเร็จ!",
+            description: "ตรวจจับสภาพสตรอว์เบอร์รี่เรียบร้อยแล้ว",
+          });
+        } else {
+          throw new Error(data.error || "เกิดข้อผิดพลาด");
+        }
+      } catch (error) {
+        setStatus("เกิดข้อผิดพลาด");
+        toast({
+          title: "ข้อผิดพลาด",
+          description: error instanceof Error ? error.message : "ไม่สามารถอัปโหลดภาพได้",
+          variant: "destructive",
+        });
+      } finally {
+        setIsProcessing(false);
+      }
+    },
+    [toast]
+  );
+
+  const handleVideoUpload = useCallback(
+    async (file: File) => {
+      setIsProcessing(true);
+      setStatus("กำลังอัปโหลดวิดีโอ...");
+      setImageSrc("");
+      setVideoSrc("");
+
+      const formData = new FormData();
+      formData.append("video", file);
+
+      try {
+        const response = await fetch(`${API_BASE_URL}/upload_video`, {
+          method: "POST",
+          body: formData,
+        });
+
+        if (response.ok) {
+          setStatus("กำลังประมวลผลวิดีโอ...");
+          setVideoSrc(`${API_BASE_URL}/video_feed?${Date.now()}`);
+          setHasResults(true);
+
+          // Start polling for detection counts
+          const pollInterval = setInterval(async () => {
+            try {
+              const countsRes = await fetch(`${API_BASE_URL}/detection_counts`);
+              const counts = await countsRes.json();
+              setPercentages(counts);
+
+              const finalRes = await fetch(`${API_BASE_URL}/final_counts`);
+              const finalData = await finalRes.json();
+
+              if (finalData.complete) {
+                setPercentages(finalData.percentages);
+                setStatus("ประมวลผลวิดีโอสำเร็จ");
+                setIsProcessing(false);
+                clearInterval(pollInterval);
+                toast({
+                  title: "สำเร็จ!",
+                  description: "ประมวลผลวิดีโอเรียบร้อยแล้ว",
+                });
+              }
+            } catch (e) {
+              console.error("Polling error:", e);
+            }
+          }, 500);
+        } else {
+          throw new Error("ไม่สามารถอัปโหลดวิดีโอได้");
+        }
+      } catch (error) {
+        setStatus("เกิดข้อผิดพลาด");
+        setIsProcessing(false);
+        toast({
+          title: "ข้อผิดพลาด",
+          description: error instanceof Error ? error.message : "ไม่สามารถอัปโหลดวิดีโอได้",
+          variant: "destructive",
+        });
+      }
+    },
+    [toast]
+  );
+
+  const handleCameraStart = useCallback(() => {
+    toast({
+      title: "ฟีเจอร์กล้อง",
+      description: "กรุณาใช้งานผ่าน Flask backend โดยตรง",
+    });
+  }, [toast]);
+
+  const handleClear = useCallback(async () => {
+    try {
+      await fetch(`${API_BASE_URL}/stop_stream`, { method: "POST" });
+    } catch (e) {
+      console.error("Stop stream error:", e);
+    }
+
+    setImageSrc("");
+    setVideoSrc("");
+    setPercentages(initialPercentages);
+    setStatus("พร้อมใช้งาน");
+    setIsProcessing(false);
+    setHasResults(false);
+  }, []);
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background">
-      <div className="text-center">
-        <h1 className="mb-4 text-4xl font-bold">Welcome to Your Blank App</h1>
-        <p className="text-xl text-muted-foreground">Start building your amazing project here!</p>
+    <div className="min-h-screen bg-gradient-to-br from-background via-accent/20 to-background">
+      {/* Background Pattern */}
+      <div className="fixed inset-0 -z-10 overflow-hidden">
+        <div className="absolute top-20 left-10 w-72 h-72 bg-primary/10 rounded-full blur-3xl animate-float" />
+        <div className="absolute bottom-20 right-10 w-96 h-96 bg-secondary/10 rounded-full blur-3xl animate-float" style={{ animationDelay: "3s" }} />
+      </div>
+
+      <div className="container mx-auto px-4 py-8 max-w-6xl">
+        {/* Header */}
+        <header className="text-center mb-12 animate-slide-up">
+          <div className="inline-flex items-center gap-3 mb-4">
+            <StrawberryIcon className="w-14 h-14 animate-float" />
+            <Leaf className="w-8 h-8 text-primary animate-float" style={{ animationDelay: "1s" }} />
+          </div>
+          <h1 className="text-4xl md:text-5xl font-bold mb-3">
+            <span className="gradient-text">Strawberry</span>{" "}
+            <span className="text-foreground">Detection</span>
+          </h1>
+          <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
+            ระบบตรวจจับสภาพสตรอว์เบอร์รี่อัจฉริยะด้วย AI
+            <br />
+            <span className="text-sm">โดย Smart AI Solution Co., Ltd.</span>
+          </p>
+        </header>
+
+        {/* Status Bar */}
+        <div className="flex items-center justify-center gap-2 mb-8">
+          <div
+            className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all ${
+              isProcessing
+                ? "bg-warning/20 text-warning"
+                : hasResults
+                ? "bg-success/20 text-success"
+                : "bg-muted text-muted-foreground"
+            }`}
+          >
+            {isProcessing ? (
+              <AlertCircle className="w-4 h-4 animate-pulse-soft" />
+            ) : hasResults ? (
+              <CheckCircle2 className="w-4 h-4" />
+            ) : null}
+            {status}
+          </div>
+        </div>
+
+        {/* Main Content */}
+        <div className="space-y-8">
+          <UploadZone
+            onImageUpload={handleImageUpload}
+            onVideoUpload={handleVideoUpload}
+            onCameraStart={handleCameraStart}
+            isProcessing={isProcessing}
+          />
+
+          <ResultDisplay
+            imageSrc={imageSrc}
+            videoSrc={videoSrc}
+            isProcessing={isProcessing}
+            status={status}
+            onClear={handleClear}
+          />
+
+          {hasResults && (
+            <>
+              <DetectionStats percentages={percentages} showChart={true} />
+              <div className="flex justify-center">
+                <Button
+                  variant="outline"
+                  onClick={handleClear}
+                  className="border-secondary text-secondary hover:bg-secondary hover:text-secondary-foreground"
+                >
+                  ล้างผลลัพธ์
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Footer */}
+        <footer className="mt-16 text-center text-muted-foreground text-sm">
+          <p>© 2025 Smart AI Solution Co., Ltd. All rights reserved.</p>
+          <p className="mt-1">
+            Powered by YOLO Object Detection
+          </p>
+        </footer>
       </div>
     </div>
   );
