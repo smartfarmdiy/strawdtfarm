@@ -1,9 +1,11 @@
 flask
 flask-cors
+flask-limiter
 gunicorn
 ultralytics
 opencv-python-headless
 pillow
-
 supervision
 numpy
+PyJWT
+werkzeug
