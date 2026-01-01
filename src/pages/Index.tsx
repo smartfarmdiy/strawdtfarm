@@ -4,6 +4,7 @@ import StrawberryIcon from "@/components/ui/StrawberryIcon";
 import UploadZone from "@/components/UploadZone";
 import ResultDisplay from "@/components/ResultDisplay";
 import DetectionStats from "@/components/DetectionStats";
+import AIAnalysis from "@/components/AIAnalysis";
 import UserMenu from "@/components/UserMenu";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -402,6 +403,7 @@ const Index = () => {
           {hasResults && (
             <>
               <DetectionStats percentages={percentages} showChart={true} />
+              <AIAnalysis percentages={percentages} />
               <div className="flex justify-center">
                 <Button
                   variant="outline"
