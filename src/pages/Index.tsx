@@ -157,7 +157,10 @@ const Index = () => {
 
       try {
         const authHeaders = await getAuthHeaders();
-        const response = await fetchWithTimeout(`${API_BASE_URL}/upload_image`, {
+        const uploadUrl = `${API_BASE_URL}/upload_image`;
+        console.log("[upload_image] POST", uploadUrl, { hasAuth: Boolean(authHeaders.Authorization) });
+
+        const response = await fetchWithTimeout(uploadUrl, {
           method: "POST",
           headers: authHeaders,
           body: formData,
