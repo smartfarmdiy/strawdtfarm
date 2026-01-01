@@ -170,9 +170,11 @@ const Index = () => {
           return;
         }
 
-        const data = await response.json();
+        const contentType = response.headers.get("content-type") || "";
+        const data = contentType.includes("application/json") ? await response.json() : null;
+        const rawText = !data ? await response.text() : "";
 
-        if (response.ok && !data.error) {
+        if (response.ok && data && !data.error) {
           setStatus("ประมวลผลภาพสำเร็จ");
           setImageSrc(`${API_BASE_URL}${data.image_url}`);
           setPercentages(data.percentages);
@@ -182,7 +184,11 @@ const Index = () => {
             description: "ตรวจจับสภาพสตรอว์เบอร์รี่เรียบร้อยแล้ว",
           });
         } else {
-          throw new Error(data.error || "เกิดข้อผิดพลาด");
+          const errorMessage =
+            (data && (data.error || data.message)) ||
+            rawText ||
+            `เซิร์ฟเวอร์ตอบกลับผิดพลาด (${response.status})`;
+          throw new Error(errorMessage);
         }
       } catch (error) {
         setStatus("เกิดข้อผิดพลาด");
@@ -237,7 +243,11 @@ const Index = () => {
           return;
         }
 
-        if (response.ok) {
+        const contentType = response.headers.get("content-type") || "";
+        const data = contentType.includes("application/json") ? await response.json() : null;
+        const rawText = !data ? await response.text() : "";
+
+        if (response.ok && (!data || !data.error)) {
           setStatus("กำลังประมวลผลวิดีโอ...");
           setVideoSrc(`${API_BASE_URL}/video_feed?${Date.now()}`);
           setHasResults(true);
@@ -251,23 +261,31 @@ const Index = () => {
           pollIntervalRef.current = setInterval(async () => {
             try {
               const pollAuthHeaders = await getAuthHeaders();
-              const countsRes = await fetchWithTimeout(`${API_BASE_URL}/detection_counts`, {
-                headers: pollAuthHeaders,
-              }, 5000);
-              
+              const countsRes = await fetchWithTimeout(
+                `${API_BASE_URL}/detection_counts`,
+                {
+                  headers: pollAuthHeaders,
+                },
+                5000
+              );
+
               if (handleAuthError(countsRes)) {
                 if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
                 setIsProcessing(false);
                 return;
               }
-              
+
               const counts = await countsRes.json();
               setPercentages(counts);
 
-              const finalRes = await fetchWithTimeout(`${API_BASE_URL}/final_counts`, {
-                headers: pollAuthHeaders,
-              }, 5000);
-              
+              const finalRes = await fetchWithTimeout(
+                `${API_BASE_URL}/final_counts`,
+                {
+                  headers: pollAuthHeaders,
+                },
+                5000
+              );
+
               const finalData = await finalRes.json();
 
               if (finalData.complete) {
@@ -285,7 +303,11 @@ const Index = () => {
             }
           }, 500);
         } else {
-          throw new Error("ไม่สามารถอัปโหลดวิดีโอได้");
+          const errorMessage =
+            (data && (data.error || data.message)) ||
+            rawText ||
+            `เซิร์ฟเวอร์ตอบกลับผิดพลาด (${response.status})`;
+          throw new Error(errorMessage);
         }
       } catch (error) {
         setStatus("เกิดข้อผิดพลาด");
