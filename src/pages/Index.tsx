@@ -241,39 +241,27 @@ const Index = () => {
       try {
         setLastErrorDetail("");
 
-        const { data: { session } } = await supabase.auth.getSession();
-        const token = session?.access_token;
-
-        const functionsBase = import.meta.env.VITE_SUPABASE_URL;
-        const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-
-        if (!functionsBase || !publishableKey) {
-          throw new Error("การตั้งค่า Backend ไม่ครบถ้วน (missing env)");
-        }
-        if (!token) {
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (!sessionData.session) {
           throw new Error("กรุณาเข้าสู่ระบบก่อนอัปโหลด");
         }
 
-        uploadUrl = `${functionsBase}/functions/v1/proxy-upload-image`;
-        setLastRequestUrl(`${uploadUrl} -> ${API_BASE_URL}/upload_image`);
-        console.log("[upload_image] POST", uploadUrl, { via: "backend function" });
+        setLastRequestUrl(`functions.invoke(proxy-upload-image) -> ${API_BASE_URL}/upload_image`);
+        console.log("[upload_image] invoke", "proxy-upload-image");
 
-        const response = await fetchWithTimeout(
-          uploadUrl,
-          {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${token}`,
-              apikey: publishableKey,
-            },
-            body: formData,
-          },
-          REQUEST_TIMEOUT_MS
-        );
+        const { data, error } = await supabase.functions.invoke("proxy-upload-image", {
+          body: formData,
+        });
 
-        const { json, text } = await readResponsePayload(response);
+        if (error) {
+          // Supabase-js wraps non-2xx responses as FunctionError
+          const message = (error as any)?.message || "เรียกใช้งานบริการไม่สำเร็จ";
+          throw new Error(message);
+        }
 
-        if (response.ok && json && !json.error) {
+        const json = data as any;
+
+        if (json && !json.error) {
           setStatus("ประมวลผลภาพสำเร็จ");
           const fullImageUrl = `${API_BASE_URL}${json.image_url}`;
           setImageSrc(fullImageUrl);
@@ -290,8 +278,7 @@ const Index = () => {
         } else {
           const errorMessage =
             (json && (json.error || json.message)) ||
-            text ||
-            `เซิร์ฟเวอร์ตอบกลับผิดพลาด (${response.status})`;
+            "เซิร์ฟเวอร์ตอบกลับผิดพลาด";
           throw new Error(errorMessage);
         }
       } catch (error) {
