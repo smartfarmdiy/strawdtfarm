@@ -33,6 +33,13 @@ serve(async (req) => {
       });
     }
 
+    console.log("proxy-upload-image: forwarding", {
+      hasAuth: Boolean(authHeader),
+      filename: image.name,
+      size: image.size,
+      type: image.type,
+    });
+
     // Forward to Render as multipart/form-data
     const forwardForm = new FormData();
     forwardForm.set("image", image, image.name);
@@ -43,12 +50,39 @@ serve(async (req) => {
       body: forwardForm,
     });
 
-    const contentType = upstream.headers.get("content-type") || "application/json";
+    const contentType = upstream.headers.get("content-type") || "";
     const bodyText = await upstream.text();
+
+    console.log("proxy-upload-image: upstream", {
+      status: upstream.status,
+      contentType,
+      bodyPreview: bodyText.slice(0, 200),
+    });
+
+    // Always respond with JSON so the client can surface details.
+    if (!upstream.ok) {
+      let parsed: any = null;
+      try {
+        parsed = JSON.parse(bodyText);
+      } catch {
+        // ignore
+      }
+
+      return new Response(
+        JSON.stringify({
+          error: parsed?.error || parsed?.message || bodyText || "Upstream error",
+          upstream_status: upstream.status,
+        }),
+        {
+          status: upstream.status,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        }
+      );
+    }
 
     return new Response(bodyText, {
       status: upstream.status,
-      headers: { ...corsHeaders, "Content-Type": contentType },
+      headers: { ...corsHeaders, "Content-Type": contentType || "application/json" },
     });
   } catch (error) {
     console.error("proxy-upload-image error:", error);
