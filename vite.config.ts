@@ -8,6 +8,10 @@ export default defineConfig(({ mode }) => ({
   server: {
     host: "::",
     port: 8080,
+    // Prevent stale bundles causing old API endpoints (e.g. localhost) to be used
+    headers: {
+      "Cache-Control": "no-store",
+    },
   },
   plugins: [react(), mode === "development" && componentTagger()].filter(Boolean),
   resolve: {
