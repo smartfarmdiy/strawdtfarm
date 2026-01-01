@@ -35,13 +35,19 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
 // Capture XMLHttpRequest calls (some libs still use XHR)
 const OriginalXHR = window.XMLHttpRequest;
 class DebugXHR extends OriginalXHR {
-  open(method: string, url: string | URL, async?: boolean, username?: string | null, password?: string | null) {
+  open(
+    method: string,
+    url: string | URL,
+    isAsync?: boolean,
+    username?: string | null,
+    password?: string | null
+  ) {
     const asString = typeof url === "string" ? url : url.toString();
     if (LOCALHOST_RE.test(asString)) {
       // eslint-disable-next-line no-console
       console.error("[debug][xhr->localhost]", method, asString, new Error().stack);
     }
-    return super.open(method, url as any, async as any, username as any, password as any);
+    return super.open(method, url as any, isAsync as any, username as any, password as any);
   }
 }
 (window as any).XMLHttpRequest = DebugXHR;
