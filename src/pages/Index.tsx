@@ -160,7 +160,7 @@ const Index = () => {
             title: "บันทึกประวัติสำเร็จ",
             description: (
               <div className="flex items-center gap-2">
-                <History className="h-4 w-4 text-primary flex-shrink-0" />
+                <History className="h-4 w-4 text-primary flex-shrink-0 animate-[spin_1s_ease-in-out]" />
                 <span>
                   บันทึกผลการตรวจจับแล้ว{" "}
                   <a href="/history" className="underline font-medium hover:text-primary">
