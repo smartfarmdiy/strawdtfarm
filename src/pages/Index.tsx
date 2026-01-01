@@ -357,6 +357,10 @@ const Index = () => {
                 setStatus("ประมวลผลวิดีโอสำเร็จ");
                 setIsProcessing(false);
                 if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+                
+                // Auto-save detection history for video
+                await saveDetectionHistory(finalData.percentages, "");
+                
                 toast({
                   title: "สำเร็จ!",
                   description: "ประมวลผลวิดีโอเรียบร้อยแล้ว",
