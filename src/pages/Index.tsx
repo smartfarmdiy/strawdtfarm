@@ -254,8 +254,19 @@ const Index = () => {
         });
 
         if (error) {
-          // Supabase-js wraps non-2xx responses as FunctionError
-          const message = (error as any)?.message || "เรียกใช้งานบริการไม่สำเร็จ";
+          const anyErr = error as any;
+          const ctx = anyErr?.context;
+
+          // Try to extract the JSON returned by the function when it fails
+          const upstreamStatus = ctx?.status ?? ctx?.upstream_status;
+          const upstreamError = ctx?.body?.error || ctx?.body?.message;
+
+          const message =
+            upstreamError ||
+            (upstreamStatus ? `Edge Function error (HTTP ${upstreamStatus})` : null) ||
+            anyErr?.message ||
+            "เรียกใช้งานบริการไม่สำเร็จ";
+
           throw new Error(message);
         }
 
