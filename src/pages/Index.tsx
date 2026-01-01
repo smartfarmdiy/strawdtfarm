@@ -55,7 +55,7 @@ const fetchWithTimeout = async (
 ): Promise<Response> => {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-  
+
   try {
     const response = await fetch(url, {
       ...options,
@@ -65,11 +65,26 @@ const fetchWithTimeout = async (
     return response;
   } catch (error) {
     clearTimeout(timeoutId);
-    if (error instanceof Error && error.name === 'AbortError') {
-      throw new Error('การเชื่อมต่อหมดเวลา กรุณาลองใหม่อีกครั้ง');
+    if (error instanceof Error && error.name === "AbortError") {
+      throw new Error("การเชื่อมต่อหมดเวลา กรุณาลองใหม่อีกครั้ง");
     }
     throw error;
   }
+};
+
+const readResponsePayload = async (response: Response) => {
+  const text = await response.text();
+  const contentType = response.headers.get("content-type") || "";
+
+  if (contentType.includes("application/json")) {
+    try {
+      return { json: JSON.parse(text), text } as { json: any; text: string };
+    } catch {
+      return { json: null, text } as { json: any; text: string };
+    }
+  }
+
+  return { json: null, text } as { json: any; text: string };
 };
 
 const Index = () => {
@@ -82,6 +97,7 @@ const Index = () => {
   const [percentages, setPercentages] = useState(initialPercentages);
   const [hasResults, setHasResults] = useState(false);
   const [lastRequestUrl, setLastRequestUrl] = useState<string>("");
+  const [lastErrorDetail, setLastErrorDetail] = useState<string>("");
 
   useEffect(() => {
     // eslint-disable-next-line no-console
@@ -223,6 +239,7 @@ const Index = () => {
 
       let uploadUrl = "";
       try {
+        setLastErrorDetail("");
         const authHeaders = await getAuthHeaders();
         uploadUrl = `${API_BASE_URL}/upload_image`;
         setLastRequestUrl(uploadUrl);
@@ -238,41 +255,42 @@ const Index = () => {
         if (handleAuthError(response)) {
           setIsProcessing(false);
           setStatus("เกิดข้อผิดพลาด");
+          setLastErrorDetail(`ยืนยันตัวตนไม่สำเร็จ (HTTP ${response.status})`);
           return;
         }
 
-        const contentType = response.headers.get("content-type") || "";
-        const data = contentType.includes("application/json") ? await response.json() : null;
-        const rawText = !data ? await response.text() : "";
+        const { json, text } = await readResponsePayload(response);
 
-        if (response.ok && data && !data.error) {
+        if (response.ok && json && !json.error) {
           setStatus("ประมวลผลภาพสำเร็จ");
-          const fullImageUrl = `${API_BASE_URL}${data.image_url}`;
+          const fullImageUrl = `${API_BASE_URL}${json.image_url}`;
           setImageSrc(fullImageUrl);
-          setPercentages(data.percentages);
+          setPercentages(json.percentages);
           setHasResults(true);
-          
+
           // Auto-save detection history
-          await saveDetectionHistory(data.percentages, fullImageUrl);
-          
+          await saveDetectionHistory(json.percentages, fullImageUrl);
+
           toast({
             title: "สำเร็จ!",
             description: "ตรวจจับสภาพสตรอว์เบอร์รี่เรียบร้อยแล้ว",
           });
         } else {
           const errorMessage =
-            (data && (data.error || data.message)) ||
-            rawText ||
+            (json && (json.error || json.message)) ||
+            text ||
             `เซิร์ฟเวอร์ตอบกลับผิดพลาด (${response.status})`;
           throw new Error(errorMessage);
         }
       } catch (error) {
+        const msg =
+          error instanceof Error ? error.message : "ไม่สามารถอัปโหลดภาพได้";
+        console.error("[upload_image] failed", { uploadUrl, error });
         setStatus("เกิดข้อผิดพลาด");
+        setLastErrorDetail(msg);
         toast({
           title: "ข้อผิดพลาด",
-          description:
-            (error instanceof Error ? error.message : "ไม่สามารถอัปโหลดภาพได้") +
-            (uploadUrl ? `\n(เรียกใช้ URL: ${uploadUrl})` : ""),
+          description: msg + (uploadUrl ? ` (URL: ${uploadUrl})` : ""),
           variant: "destructive",
         });
       } finally {
@@ -477,13 +495,15 @@ const Index = () => {
         </header>
 
         {/* Status Bar */}
-        <div className="flex items-center justify-center gap-2 mb-8">
+        <div className="flex flex-col items-center justify-center gap-2 mb-8">
           <div
             className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all ${
               isProcessing
                 ? "bg-warning/20 text-warning"
                 : hasResults
                 ? "bg-success/20 text-success"
+                : status === "เกิดข้อผิดพลาด"
+                ? "bg-destructive/15 text-destructive"
                 : "bg-muted text-muted-foreground"
             }`}
           >
@@ -494,6 +514,12 @@ const Index = () => {
             ) : null}
             {status}
           </div>
+
+          {status === "เกิดข้อผิดพลาด" && lastErrorDetail ? (
+            <p className="max-w-3xl text-center text-xs text-muted-foreground">
+              รายละเอียด: <span className="font-mono break-all">{lastErrorDetail}</span>
+            </p>
+          ) : null}
         </div>
 
         {/* Main Content */}
