@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from "react";
-import { Leaf, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Leaf, AlertCircle, CheckCircle2, History } from "lucide-react";
 import StrawberryIcon from "@/components/ui/StrawberryIcon";
 import UploadZone from "@/components/UploadZone";
 import ResultDisplay from "@/components/ResultDisplay";
@@ -159,12 +159,15 @@ const Index = () => {
           toast({
             title: "บันทึกประวัติสำเร็จ",
             description: (
-              <span>
-                บันทึกผลการตรวจจับแล้ว{" "}
-                <a href="/history" className="underline font-medium hover:text-primary">
-                  ดูประวัติ →
-                </a>
-              </span>
+              <div className="flex items-center gap-2">
+                <History className="h-4 w-4 text-primary flex-shrink-0" />
+                <span>
+                  บันทึกผลการตรวจจับแล้ว{" "}
+                  <a href="/history" className="underline font-medium hover:text-primary">
+                    ดูประวัติ →
+                  </a>
+                </span>
+              </div>
             ),
           });
         }
