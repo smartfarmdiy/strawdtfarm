@@ -240,24 +240,36 @@ const Index = () => {
       let uploadUrl = "";
       try {
         setLastErrorDetail("");
-        const authHeaders = await getAuthHeaders();
-        uploadUrl = `${API_BASE_URL}/upload_image`;
-        setLastRequestUrl(uploadUrl);
-        console.log("[upload_image] POST", uploadUrl, { hasAuth: Boolean(authHeaders.Authorization) });
 
-        const response = await fetchWithTimeout(uploadUrl, {
-          method: "POST",
-          headers: authHeaders,
-          body: formData,
-        });
+        const { data: { session } } = await supabase.auth.getSession();
+        const token = session?.access_token;
 
-        // Handle auth errors
-        if (handleAuthError(response)) {
-          setIsProcessing(false);
-          setStatus("เกิดข้อผิดพลาด");
-          setLastErrorDetail(`ยืนยันตัวตนไม่สำเร็จ (HTTP ${response.status})`);
-          return;
+        const functionsBase = import.meta.env.VITE_SUPABASE_URL;
+        const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+
+        if (!functionsBase || !publishableKey) {
+          throw new Error("การตั้งค่า Backend ไม่ครบถ้วน (missing env)");
         }
+        if (!token) {
+          throw new Error("กรุณาเข้าสู่ระบบก่อนอัปโหลด");
+        }
+
+        uploadUrl = `${functionsBase}/functions/v1/proxy-upload-image`;
+        setLastRequestUrl(`${uploadUrl} -> ${API_BASE_URL}/upload_image`);
+        console.log("[upload_image] POST", uploadUrl, { via: "backend function" });
+
+        const response = await fetchWithTimeout(
+          uploadUrl,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              apikey: publishableKey,
+            },
+            body: formData,
+          },
+          REQUEST_TIMEOUT_MS
+        );
 
         const { json, text } = await readResponsePayload(response);
 
@@ -283,8 +295,7 @@ const Index = () => {
           throw new Error(errorMessage);
         }
       } catch (error) {
-        const msg =
-          error instanceof Error ? error.message : "ไม่สามารถอัปโหลดภาพได้";
+        const msg = error instanceof Error ? error.message : "ไม่สามารถอัปโหลดภาพได้";
         console.error("[upload_image] failed", { uploadUrl, error });
         setStatus("เกิดข้อผิดพลาด");
         setLastErrorDetail(msg);
@@ -297,7 +308,7 @@ const Index = () => {
         setIsProcessing(false);
       }
     },
-    [toast, validateFile, getAuthHeaders, checkRateLimit, handleAuthError, saveDetectionHistory]
+    [toast, validateFile, checkRateLimit, saveDetectionHistory]
   );
 
   const handleVideoUpload = useCallback(
