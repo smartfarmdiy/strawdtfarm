@@ -389,7 +389,7 @@ def health():
 
 @app.route('/upload_image', methods=['POST', 'OPTIONS'])
 @limiter.limit("10 per minute")
-@require_auth
+@optional_auth
 def upload_image():
     if request.method == 'OPTIONS':
         return jsonify({'status': 'ok'}), 200
@@ -472,7 +472,7 @@ def upload_image():
 
 @app.route('/upload_video', methods=['POST', 'OPTIONS'])
 @limiter.limit("5 per minute")
-@require_auth
+@optional_auth
 def upload_video():
     global video_path, video_processing_complete
     
@@ -617,7 +617,7 @@ def final_counts():
         })
 
 @app.route('/stop_stream', methods=['POST', 'OPTIONS'])
-@require_auth
+@optional_auth
 def stop_stream():
     global video_path, cumulative_counts, camera_counts_data, video_processing_complete
     
