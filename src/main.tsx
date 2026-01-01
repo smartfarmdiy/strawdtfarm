@@ -13,8 +13,9 @@ window.addEventListener(
     const target = event.target as unknown as { tagName?: string; src?: string; href?: string };
     const url = target?.src || target?.href;
     if (url && LOCALHOST_RE.test(url)) {
+      // Use error level so it shows up even when DevTools hides warnings/info
       // eslint-disable-next-line no-console
-      console.warn("[debug][resource-error]", target?.tagName, url);
+      console.error("[debug][resource-error->localhost]", target?.tagName, url);
     }
   },
   true
@@ -26,10 +27,24 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
   if (LOCALHOST_RE.test(url)) {
     // eslint-disable-next-line no-console
-    console.warn("[debug][fetch->localhost]", url, init?.method || "GET", new Error().stack);
+    console.error("[debug][fetch->localhost]", url, init?.method || "GET", new Error().stack);
   }
   return originalFetch(input as any, init);
 };
+
+// Capture XMLHttpRequest calls (some libs still use XHR)
+const OriginalXHR = window.XMLHttpRequest;
+class DebugXHR extends OriginalXHR {
+  open(method: string, url: string | URL, async?: boolean, username?: string | null, password?: string | null) {
+    const asString = typeof url === "string" ? url : url.toString();
+    if (LOCALHOST_RE.test(asString)) {
+      // eslint-disable-next-line no-console
+      console.error("[debug][xhr->localhost]", method, asString, new Error().stack);
+    }
+    return super.open(method, url as any, async as any, username as any, password as any);
+  }
+}
+(window as any).XMLHttpRequest = DebugXHR;
 
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
