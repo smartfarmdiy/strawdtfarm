@@ -32,6 +32,7 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   return originalFetch(input as any, init);
 };
 
+
 // Capture DOM attribute assignments that could trigger resource loads (img/script/link/iframe/form)
 const originalSetAttribute = Element.prototype.setAttribute;
 Element.prototype.setAttribute = function (name: string, value: string) {
@@ -53,6 +54,51 @@ Element.prototype.setAttribute = function (name: string, value: string) {
   }
   return originalSetAttribute.call(this, name, value);
 };
+
+// Capture direct property assignments like: img.src = "..."
+(() => {
+  const desc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
+  if (!desc?.set) return;
+
+  Object.defineProperty(HTMLImageElement.prototype, "src", {
+    ...desc,
+    set(value: string) {
+      try {
+        if (typeof value === "string" && LOCALHOST_RE.test(value)) {
+          // eslint-disable-next-line no-console
+          console.error("[debug][img.src->localhost]", value, new Error().stack);
+        }
+      } catch {
+        // ignore
+      }
+      return desc.set!.call(this, value);
+    },
+  });
+})();
+
+// Observe resource loads (helps identify initiatorType)
+(() => {
+  if (typeof PerformanceObserver === "undefined") return;
+
+  try {
+    const obs = new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        const name = (entry as PerformanceResourceTiming).name;
+        if (name && LOCALHOST_RE.test(name)) {
+          // eslint-disable-next-line no-console
+          console.error("[debug][perf.resource->localhost]", {
+            name,
+            initiatorType: (entry as PerformanceResourceTiming).initiatorType,
+          });
+        }
+      }
+    });
+
+    obs.observe({ entryTypes: ["resource"] });
+  } catch {
+    // ignore
+  }
+})();
 
 // Capture XMLHttpRequest calls (some libs still use XHR)
 const OriginalXHR = window.XMLHttpRequest;
