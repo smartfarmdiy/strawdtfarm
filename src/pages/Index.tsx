@@ -13,6 +13,15 @@ import { supabase } from "@/integrations/supabase/client";
 
 const API_BASE_URL = "https://strawbydetet.onrender.com";
 
+// Helper function to determine severity based on disease type
+const getSeverityFromDisease = (diseaseName: string): string => {
+  const lowSeverity = ["Ripe", "Unripe"];
+  const highSeverity = ["Rotten", "Anthracnose Fruit Rot", "Gray Mold"];
+  if (lowSeverity.includes(diseaseName)) return "low";
+  if (highSeverity.includes(diseaseName)) return "high";
+  return "medium";
+};
+
 const CLASS_NAMES = [
   "Anthracnose Fruit Rot",
   "Gray Mold",
@@ -118,6 +127,43 @@ const Index = () => {
     return false;
   }, [toast]);
 
+  // Save detection history to database
+  const saveDetectionHistory = useCallback(
+    async (percentages: Record<string, number>, imageUrl: string) => {
+      if (!user) return; // Only save if user is logged in
+
+      // Find the dominant class (highest percentage)
+      const entries = Object.entries(percentages);
+      if (entries.length === 0) return;
+
+      const [diseaseName, confidence] = entries.reduce((max, current) =>
+        current[1] > max[1] ? current : max
+      );
+
+      // Only save if there's a meaningful detection (confidence > 0)
+      if (confidence <= 0) return;
+
+      try {
+        const { error } = await supabase.from("detection_history").insert({
+          user_id: user.id,
+          disease_name: diseaseName,
+          confidence: confidence,
+          image_url: imageUrl || null,
+          severity: getSeverityFromDisease(diseaseName),
+        });
+
+        if (error) {
+          console.error("Failed to save detection history:", error);
+        } else {
+          console.log("Detection history saved successfully");
+        }
+      } catch (err) {
+        console.error("Error saving detection history:", err);
+      }
+    },
+    [user]
+  );
+
   // Validate file type and size
   const validateFile = useCallback(
     (file: File, allowedTypes: string[], maxSize: number): string | null => {
@@ -187,9 +233,14 @@ const Index = () => {
 
         if (response.ok && data && !data.error) {
           setStatus("ประมวลผลภาพสำเร็จ");
-          setImageSrc(`${API_BASE_URL}${data.image_url}`);
+          const fullImageUrl = `${API_BASE_URL}${data.image_url}`;
+          setImageSrc(fullImageUrl);
           setPercentages(data.percentages);
           setHasResults(true);
+          
+          // Auto-save detection history
+          await saveDetectionHistory(data.percentages, fullImageUrl);
+          
           toast({
             title: "สำเร็จ!",
             description: "ตรวจจับสภาพสตรอว์เบอร์รี่เรียบร้อยแล้ว",
@@ -214,7 +265,7 @@ const Index = () => {
         setIsProcessing(false);
       }
     },
-    [toast, validateFile, getAuthHeaders, checkRateLimit, handleAuthError]
+    [toast, validateFile, getAuthHeaders, checkRateLimit, handleAuthError, saveDetectionHistory]
   );
 
   const handleVideoUpload = useCallback(
