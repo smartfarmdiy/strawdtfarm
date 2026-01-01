@@ -32,6 +32,28 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   return originalFetch(input as any, init);
 };
 
+// Capture DOM attribute assignments that could trigger resource loads (img/script/link/iframe/form)
+const originalSetAttribute = Element.prototype.setAttribute;
+Element.prototype.setAttribute = function (name: string, value: string) {
+  try {
+    const lower = String(name).toLowerCase();
+    const v = typeof value === "string" ? value : String(value);
+    if ((lower === "src" || lower === "href" || lower === "action") && LOCALHOST_RE.test(v)) {
+      // eslint-disable-next-line no-console
+      console.error(
+        "[debug][setAttribute->localhost]",
+        (this as any)?.tagName,
+        lower,
+        v,
+        new Error().stack
+      );
+    }
+  } catch {
+    // ignore
+  }
+  return originalSetAttribute.call(this, name, value);
+};
+
 // Capture XMLHttpRequest calls (some libs still use XHR)
 const OriginalXHR = window.XMLHttpRequest;
 class DebugXHR extends OriginalXHR {
