@@ -403,7 +403,7 @@ const Index = () => {
           {hasResults && (
             <>
               <DetectionStats percentages={percentages} showChart={true} />
-              <AIAnalysis percentages={percentages} />
+              <AIAnalysis percentages={percentages} imageUrl={imageSrc} />
               <div className="flex justify-center">
                 <Button
                   variant="outline"
