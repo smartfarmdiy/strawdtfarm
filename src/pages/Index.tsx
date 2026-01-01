@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { Leaf, AlertCircle, CheckCircle2 } from "lucide-react";
 import StrawberryIcon from "@/components/ui/StrawberryIcon";
 import UploadZone from "@/components/UploadZone";
@@ -72,6 +72,11 @@ const Index = () => {
   const [videoSrc, setVideoSrc] = useState<string>("");
   const [percentages, setPercentages] = useState(initialPercentages);
   const [hasResults, setHasResults] = useState(false);
+
+  useEffect(() => {
+    // eslint-disable-next-line no-console
+    console.log("[debug] API_BASE_URL =", API_BASE_URL);
+  }, []);
   
   // Rate limiting refs
   const lastUploadTime = useRef<number>(0);
@@ -385,6 +390,9 @@ const Index = () => {
             ระบบตรวจจับสภาพสตรอว์เบอร์รี่อัจฉริยะด้วย AI
             <br />
             <span className="text-sm">โดย Smart AI Solution Co., Ltd.</span>
+          </p>
+          <p className="mt-3 text-xs text-muted-foreground/80">
+            Diagnostic: API = <span className="font-mono">{API_BASE_URL}</span>
           </p>
         </header>
 
