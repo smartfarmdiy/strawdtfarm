@@ -49,13 +49,42 @@ def set_security_headers(response):
     return response
 
 # ============= CORS CONFIGURATION =============
+
+def _origin_allowed(origin: str, allowed: list[str]) -> bool:
+    """Simple allowlist matcher with support for '*' and '*.domain.tld' patterns."""
+    if not origin:
+        return False
+
+    allowed = [a.strip() for a in allowed if a and a.strip()]
+    if '*' in allowed:
+        return True
+
+    if origin in allowed:
+        return True
+
+    # Support patterns like '*.lovable.app'
+    for a in allowed:
+        if a.startswith('*.'):
+            suffix = a[1:]  # '.lovable.app'
+            if origin.endswith(suffix):
+                return True
+
+    return False
+
+
 @app.after_request
 def add_cors_headers(response):
-    # Allow requests from your frontend domain
-    allowed_origins = os.environ.get('ALLOWED_ORIGINS', 'http://localhost:5173,http://localhost:3000').split(',')
+    # Allow requests from your frontend domains
+    allowed_origins = os.environ.get(
+        'ALLOWED_ORIGINS',
+        'http://localhost:5173,http://localhost:3000'
+    ).split(',')
+
     origin = request.headers.get('Origin')
-    if origin in allowed_origins:
+    if _origin_allowed(origin, allowed_origins):
         response.headers['Access-Control-Allow-Origin'] = origin
+
+    response.headers['Vary'] = 'Origin'
     response.headers['Access-Control-Allow-Headers'] = 'Content-Type,Authorization'
     response.headers['Access-Control-Allow-Methods'] = 'GET,POST,OPTIONS'
     response.headers['Access-Control-Allow-Credentials'] = 'true'
