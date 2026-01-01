@@ -52,6 +52,33 @@ class DebugXHR extends OriginalXHR {
 }
 (window as any).XMLHttpRequest = DebugXHR;
 
+// Best-effort: prevent stale Service Worker / cache from serving old bundles
+// (can cause old API URLs like localhost:5000 to persist)
+(async () => {
+  try {
+    if ("serviceWorker" in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      if (regs.length) {
+        // eslint-disable-next-line no-console
+        console.warn("[debug] Unregistering service workers:", regs.length);
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+    }
+
+    if ("caches" in window) {
+      const keys = await caches.keys();
+      if (keys.length) {
+        // eslint-disable-next-line no-console
+        console.warn("[debug] Clearing CacheStorage:", keys);
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+    }
+  } catch (e) {
+    // eslint-disable-next-line no-console
+    console.warn("[debug] SW/cache cleanup failed", e);
+  }
+})();
+
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <App />
