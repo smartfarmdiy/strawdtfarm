@@ -156,6 +156,17 @@ const Index = () => {
           console.error("Failed to save detection history:", error);
         } else {
           console.log("Detection history saved successfully");
+          toast({
+            title: "บันทึกประวัติสำเร็จ",
+            description: (
+              <span>
+                บันทึกผลการตรวจจับแล้ว{" "}
+                <a href="/history" className="underline font-medium hover:text-primary">
+                  ดูประวัติ →
+                </a>
+              </span>
+            ),
+          });
         }
       } catch (err) {
         console.error("Error saving detection history:", err);
