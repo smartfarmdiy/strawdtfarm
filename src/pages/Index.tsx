@@ -72,6 +72,7 @@ const Index = () => {
   const [videoSrc, setVideoSrc] = useState<string>("");
   const [percentages, setPercentages] = useState(initialPercentages);
   const [hasResults, setHasResults] = useState(false);
+  const [lastRequestUrl, setLastRequestUrl] = useState<string>("");
 
   useEffect(() => {
     // eslint-disable-next-line no-console
@@ -160,9 +161,11 @@ const Index = () => {
       const formData = new FormData();
       formData.append("image", file);
 
+      let uploadUrl = "";
       try {
         const authHeaders = await getAuthHeaders();
-        const uploadUrl = `${API_BASE_URL}/upload_image`;
+        uploadUrl = `${API_BASE_URL}/upload_image`;
+        setLastRequestUrl(uploadUrl);
         console.log("[upload_image] POST", uploadUrl, { hasAuth: Boolean(authHeaders.Authorization) });
 
         const response = await fetchWithTimeout(uploadUrl, {
@@ -202,7 +205,9 @@ const Index = () => {
         setStatus("เกิดข้อผิดพลาด");
         toast({
           title: "ข้อผิดพลาด",
-          description: error instanceof Error ? error.message : "ไม่สามารถอัปโหลดภาพได้",
+          description:
+            (error instanceof Error ? error.message : "ไม่สามารถอัปโหลดภาพได้") +
+            (uploadUrl ? `\n(เรียกใช้ URL: ${uploadUrl})` : ""),
           variant: "destructive",
         });
       } finally {
@@ -393,6 +398,12 @@ const Index = () => {
           </p>
           <p className="mt-3 text-xs text-muted-foreground/80">
             Diagnostic: API = <span className="font-mono">{API_BASE_URL}</span>
+            {lastRequestUrl ? (
+              <>
+                {" • "}
+                Last request = <span className="font-mono">{lastRequestUrl}</span>
+              </>
+            ) : null}
           </p>
         </header>
 
