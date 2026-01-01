@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { Leaf, AlertCircle, CheckCircle2, History } from "lucide-react";
 import StrawberryIcon from "@/components/ui/StrawberryIcon";
 import UploadZone from "@/components/UploadZone";
@@ -88,6 +89,7 @@ const readResponsePayload = async (response: Response) => {
 };
 
 const Index = () => {
+  const navigate = useNavigate();
   const { toast } = useToast();
   const { user, loading } = useAuth();
   const [isProcessing, setIsProcessing] = useState(false);
@@ -246,6 +248,13 @@ const Index = () => {
           throw new Error("กรุณาเข้าสู่ระบบก่อนอัปโหลด");
         }
 
+        // Proactively refresh session to avoid 401 from backend functions when token is stale
+        try {
+          await supabase.auth.refreshSession();
+        } catch {
+          // ignore - we'll handle auth failure from the response below
+        }
+
         setLastRequestUrl(`functions.invoke(proxy-upload-image) -> ${API_BASE_URL}/upload_image`);
         console.log("[upload_image] invoke", "proxy-upload-image");
 
@@ -260,6 +269,13 @@ const Index = () => {
           // Try to extract the JSON returned by the function when it fails
           const upstreamStatus = ctx?.status ?? ctx?.upstream_status;
           const upstreamError = ctx?.body?.error || ctx?.body?.message;
+
+          if (upstreamStatus === 401) {
+            // Session likely expired/invalid; force re-login
+            await supabase.auth.signOut();
+            navigate("/auth");
+            throw new Error("เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง");
+          }
 
           const message =
             upstreamError ||
