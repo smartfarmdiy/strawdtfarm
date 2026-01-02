@@ -100,6 +100,8 @@ const Index = () => {
   const [hasResults, setHasResults] = useState(false);
   const [lastRequestUrl, setLastRequestUrl] = useState<string>("");
   const [lastErrorDetail, setLastErrorDetail] = useState<string>("");
+  const [isServerWaking, setIsServerWaking] = useState(false);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
 
   useEffect(() => {
     // eslint-disable-next-line no-console
@@ -262,29 +264,38 @@ const Index = () => {
           body: formData,
         });
 
-        if (error) {
-          const anyErr = error as any;
-          const ctx = anyErr?.context;
+          if (error) {
+            const anyErr = error as any;
+            const ctx = anyErr?.context;
 
-          // Try to extract the JSON returned by the function when it fails
-          const upstreamStatus = ctx?.status ?? ctx?.upstream_status;
-          const upstreamError = ctx?.body?.error || ctx?.body?.message;
+            // Try to extract the JSON returned by the function when it fails
+            const upstreamStatus = ctx?.status ?? ctx?.upstream_status;
+            const upstreamError = ctx?.body?.error || ctx?.body?.message;
 
-          if (upstreamStatus === 401) {
-            // Session likely expired/invalid; force re-login
-            await supabase.auth.signOut();
-            navigate("/auth");
-            throw new Error("เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง");
+            if (upstreamStatus === 401) {
+              // Session likely expired/invalid; force re-login
+              await supabase.auth.signOut();
+              navigate("/auth");
+              throw new Error("เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง");
+            }
+
+            // Handle 502 - server is waking up
+            if (upstreamStatus === 502) {
+              setIsServerWaking(true);
+              setPendingFile(file);
+              setStatus("เซิร์ฟเวอร์กำลังเริ่มต้น กรุณารอสักครู่...");
+              setIsProcessing(false);
+              return;
+            }
+
+            const message =
+              upstreamError ||
+              (upstreamStatus ? `Edge Function error (HTTP ${upstreamStatus})` : null) ||
+              anyErr?.message ||
+              "เรียกใช้งานบริการไม่สำเร็จ";
+
+            throw new Error(message);
           }
-
-          const message =
-            upstreamError ||
-            (upstreamStatus ? `Edge Function error (HTTP ${upstreamStatus})` : null) ||
-            anyErr?.message ||
-            "เรียกใช้งานบริการไม่สำเร็จ";
-
-          throw new Error(message);
-        }
 
         const json = data as any;
 
@@ -322,8 +333,16 @@ const Index = () => {
         setIsProcessing(false);
       }
     },
-    [toast, validateFile, checkRateLimit, saveDetectionHistory]
+    [toast, validateFile, checkRateLimit, saveDetectionHistory, navigate]
   );
+
+  // Retry handler for server wake-up
+  const handleRetry = useCallback(() => {
+    if (pendingFile) {
+      setIsServerWaking(false);
+      handleImageUpload(pendingFile);
+    }
+  }, [pendingFile, handleImageUpload]);
 
   const handleVideoUpload = useCallback(
     async (file: File) => {
@@ -545,6 +564,26 @@ const Index = () => {
               รายละเอียด: <span className="font-mono break-all">{lastErrorDetail}</span>
             </p>
           ) : null}
+
+          {isServerWaking && (
+            <div className="flex flex-col items-center gap-3 mt-2 p-4 bg-warning/10 rounded-xl border border-warning/20">
+              <div className="flex items-center gap-2 text-warning">
+                <div className="w-4 h-4 rounded-full border-2 border-warning/30 border-t-warning animate-spin" />
+                <span className="text-sm font-medium">เซิร์ฟเวอร์กำลังเริ่มต้น กรุณารอสักครู่...</span>
+              </div>
+              <p className="text-xs text-muted-foreground text-center max-w-md">
+                เซิร์ฟเวอร์อาจต้องใช้เวลา 1-2 นาทีในการเริ่มต้น เนื่องจากอยู่ในโหมดประหยัดพลังงาน
+              </p>
+              <Button
+                onClick={handleRetry}
+                variant="outline"
+                size="sm"
+                className="border-warning text-warning hover:bg-warning hover:text-warning-foreground"
+              >
+                ลองใหม่อีกครั้ง
+              </Button>
+            </div>
+          )}
         </div>
 
         {/* Main Content */}
