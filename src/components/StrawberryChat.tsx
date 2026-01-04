@@ -1,10 +1,12 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { MessageCircle, Send, X, Loader2, Bot, User } from 'lucide-react';
+import { MessageCircle, Send, X, Loader2, Bot, User, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/hooks/useAuth';
+import { supabase } from '@/integrations/supabase/client';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -18,8 +20,69 @@ const StrawberryChat: React.FC = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [chatHistoryId, setChatHistoryId] = useState<string | null>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
+  const { user } = useAuth();
+
+  // Load chat history when user logs in
+  const loadChatHistory = useCallback(async () => {
+    if (!user) return;
+
+    try {
+      const { data, error } = await supabase
+        .from('chat_history')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('updated_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (error) throw error;
+
+      if (data) {
+        setChatHistoryId(data.id);
+        const savedMessages = (data.messages as unknown) as Message[];
+        setMessages(savedMessages || []);
+      }
+    } catch (error) {
+      console.error('Error loading chat history:', error);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (isOpen && user) {
+      loadChatHistory();
+    }
+  }, [isOpen, user, loadChatHistory]);
+
+  // Save chat history
+  const saveChatHistory = useCallback(async (newMessages: Message[]) => {
+    if (!user) return;
+
+    try {
+      if (chatHistoryId) {
+        await supabase
+          .from('chat_history')
+          .update({ messages: JSON.parse(JSON.stringify(newMessages)) })
+          .eq('id', chatHistoryId);
+      } else {
+        const { data, error } = await supabase
+          .from('chat_history')
+          .insert([{
+            user_id: user.id,
+            messages: JSON.parse(JSON.stringify(newMessages))
+          }])
+          .select('id')
+          .single();
+
+        if (error) throw error;
+        if (data) setChatHistoryId(data.id);
+      }
+    } catch (error) {
+      console.error('Error saving chat history:', error);
+    }
+  }, [user, chatHistoryId]);
 
   useEffect(() => {
     if (scrollAreaRef.current) {
@@ -48,6 +111,7 @@ const StrawberryChat: React.FC = () => {
     const decoder = new TextDecoder();
     let textBuffer = '';
     let assistantContent = '';
+    let finalMessages: Message[] = [];
 
     while (true) {
       const { done, value } = await reader.read();
@@ -75,11 +139,13 @@ const StrawberryChat: React.FC = () => {
             setMessages(prev => {
               const last = prev[prev.length - 1];
               if (last?.role === 'assistant') {
-                return prev.map((m, i) => 
+                finalMessages = prev.map((m, i) => 
                   i === prev.length - 1 ? { ...m, content: assistantContent } : m
                 );
+              } else {
+                finalMessages = [...prev, { role: 'assistant', content: assistantContent }];
               }
-              return [...prev, { role: 'assistant', content: assistantContent }];
+              return finalMessages;
             });
           }
         } catch {
@@ -88,6 +154,8 @@ const StrawberryChat: React.FC = () => {
         }
       }
     }
+
+    return finalMessages;
   };
 
   const handleSend = async () => {
@@ -100,7 +168,10 @@ const StrawberryChat: React.FC = () => {
     setIsLoading(true);
 
     try {
-      await streamChat(newMessages);
+      const finalMessages = await streamChat(newMessages);
+      if (user && finalMessages.length > 0) {
+        await saveChatHistory(finalMessages);
+      }
     } catch (error) {
       console.error('Chat error:', error);
       toast({
@@ -110,6 +181,22 @@ const StrawberryChat: React.FC = () => {
       });
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleClearHistory = async () => {
+    setMessages([]);
+    if (user && chatHistoryId) {
+      try {
+        await supabase
+          .from('chat_history')
+          .delete()
+          .eq('id', chatHistoryId);
+        setChatHistoryId(null);
+        toast({ title: 'ลบประวัติสำเร็จ' });
+      } catch (error) {
+        console.error('Error clearing history:', error);
+      }
     }
   };
 
@@ -140,10 +227,20 @@ const StrawberryChat: React.FC = () => {
             <Bot className="h-5 w-5 text-primary" />
             ผู้ช่วยดูแลสตรอว์เบอร์รี่
           </CardTitle>
-          <Button variant="ghost" size="icon" onClick={() => setIsOpen(false)}>
-            <X className="h-4 w-4" />
-          </Button>
+          <div className="flex items-center gap-1">
+            {messages.length > 0 && (
+              <Button variant="ghost" size="icon" onClick={handleClearHistory} title="ล้างประวัติ">
+                <Trash2 className="h-4 w-4 text-muted-foreground" />
+              </Button>
+            )}
+            <Button variant="ghost" size="icon" onClick={() => setIsOpen(false)}>
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
+        {!user && (
+          <p className="text-xs text-muted-foreground">เข้าสู่ระบบเพื่อบันทึกประวัติการสนทนา</p>
+        )}
       </CardHeader>
       
       <CardContent className="flex-1 flex flex-col p-0 overflow-hidden">
