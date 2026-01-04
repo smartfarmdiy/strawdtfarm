@@ -1,7 +1,7 @@
 import { useState, useEffect, createContext, useContext, ReactNode } from "react";
 import { User, Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import { useNavigate } from "react-router-dom";
+import { useTheme } from "next-themes";
 
 interface AuthContextType {
   user: User | null;
@@ -18,6 +18,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const { setTheme } = useTheme();
+
+  const loadThemePreference = async (userId: string) => {
+    const { data } = await supabase
+      .from("profiles")
+      .select("theme_preference")
+      .eq("id", userId)
+      .maybeSingle();
+    
+    if (data?.theme_preference) {
+      setTheme(data.theme_preference);
+    }
+  };
 
   useEffect(() => {
     // Set up auth state listener FIRST
@@ -26,6 +39,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setSession(session);
         setUser(session?.user ?? null);
         setLoading(false);
+        
+        // Load theme when user logs in
+        if (session?.user) {
+          setTimeout(() => {
+            loadThemePreference(session.user.id);
+          }, 0);
+        }
       }
     );
 
@@ -34,6 +54,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setSession(session);
       setUser(session?.user ?? null);
       setLoading(false);
+      
+      // Load theme for existing session
+      if (session?.user) {
+        loadThemePreference(session.user.id);
+      }
     });
 
     return () => subscription.unsubscribe();
