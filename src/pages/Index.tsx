@@ -15,6 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useSoundEffects } from "@/hooks/useSoundEffects";
 import { supabase } from "@/integrations/supabase/client";
+import confetti from "canvas-confetti";
 
 const API_BASE_URL = "https://strawbydetet.onrender.com";
 
@@ -177,6 +178,43 @@ const Index = () => {
     return false;
   }, [toast]);
 
+  // Trigger confetti for healthy strawberries
+  const triggerHealthyConfetti = useCallback(() => {
+    const count = 200;
+    const defaults = {
+      origin: { y: 0.7 },
+      zIndex: 9999,
+    };
+
+    function fire(particleRatio: number, opts: confetti.Options) {
+      confetti({
+        ...defaults,
+        ...opts,
+        particleCount: Math.floor(count * particleRatio),
+      });
+    }
+
+    // Red and green colors for strawberry theme
+    fire(0.25, { spread: 26, startVelocity: 55, colors: ['#22c55e', '#ef4444', '#ffffff'] });
+    fire(0.2, { spread: 60, colors: ['#22c55e', '#ef4444'] });
+    fire(0.35, { spread: 100, decay: 0.91, scalar: 0.8, colors: ['#22c55e', '#ef4444', '#fbbf24'] });
+    fire(0.1, { spread: 120, startVelocity: 25, decay: 0.92, scalar: 1.2, colors: ['#22c55e'] });
+    fire(0.1, { spread: 120, startVelocity: 45, colors: ['#ef4444', '#22c55e'] });
+  }, []);
+
+  // Check if detection is healthy
+  const isHealthyDetection = useCallback((percentages: Record<string, number>): boolean => {
+    const entries = Object.entries(percentages);
+    if (entries.length === 0) return false;
+
+    const [dominantClass] = entries.reduce((max, current) =>
+      current[1] > max[1] ? current : max
+    );
+
+    // "Ripe" is considered healthy
+    return dominantClass === "Ripe";
+  }, []);
+
   // Save detection history to database
   const saveDetectionHistory = useCallback(
     async (percentages: Record<string, number>, imageUrl: string) => {
@@ -192,6 +230,11 @@ const Index = () => {
 
       // Only save if there's a meaningful detection (confidence > 0)
       if (confidence <= 0) return;
+
+      // Trigger confetti if healthy
+      if (isHealthyDetection(percentages)) {
+        triggerHealthyConfetti();
+      }
 
       try {
         const { error } = await supabase.from("detection_history").insert({
@@ -213,7 +256,7 @@ const Index = () => {
         console.error("Error saving detection history:", err);
       }
     },
-    [user]
+    [user, isHealthyDetection, triggerHealthyConfetti]
   );
 
   // Validate file type and size
