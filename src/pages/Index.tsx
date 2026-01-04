@@ -7,6 +7,7 @@ import ResultDisplay from "@/components/ResultDisplay";
 import DetectionStats from "@/components/DetectionStats";
 import AIAnalysis from "@/components/AIAnalysis";
 import UserMenu from "@/components/UserMenu";
+import { BackendStatus } from "@/components/BackendStatus";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
@@ -540,6 +541,9 @@ const Index = () => {
 
         {/* Status Bar */}
         <div className="flex flex-col items-center justify-center gap-2 mb-8">
+          {/* Backend Status */}
+          <BackendStatus />
+          
           <div
             className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all ${
               isProcessing
