@@ -10,6 +10,7 @@ import HistoryStatsModal from "@/components/HistoryStatsModal";
 import ShareButtons from "@/components/ShareButtons";
 import PreAnalysisResult from "@/components/PreAnalysisResult";
 import StrawberryChat from "@/components/StrawberryChat";
+import AIVisionAnalysis from "@/components/AIVisionAnalysis";
 import UserMenu from "@/components/UserMenu";
 import { BackendStatus } from "@/components/BackendStatus";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -911,6 +912,7 @@ const Index = () => {
           {hasResults && (
             <>
               <DetectionStats percentages={percentages} showChart={true} />
+              {imageSrc && <AIVisionAnalysis imageUrl={imageSrc} />}
               <AIAnalysis percentages={percentages} imageUrl={imageSrc} />
               <ShareButtons percentages={percentages} imageUrl={imageSrc} />
               <div className="flex justify-center">
