@@ -6,6 +6,7 @@ import UploadZone from "@/components/UploadZone";
 import ResultDisplay from "@/components/ResultDisplay";
 import DetectionStats from "@/components/DetectionStats";
 import AIAnalysis from "@/components/AIAnalysis";
+import HistoryStatsModal from "@/components/HistoryStatsModal";
 import UserMenu from "@/components/UserMenu";
 import { BackendStatus } from "@/components/BackendStatus";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -105,6 +106,7 @@ const Index = () => {
   const [lastRequestUrl, setLastRequestUrl] = useState<string>("");
   const [lastErrorDetail, setLastErrorDetail] = useState<string>("");
   const [isServerWaking, setIsServerWaking] = useState(false);
+  const [showStatsModal, setShowStatsModal] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [retryCount, setRetryCount] = useState(0);
   const [countdown, setCountdown] = useState(0);
@@ -204,20 +206,8 @@ const Index = () => {
           console.error("Failed to save detection history:", error);
         } else {
           console.log("Detection history saved successfully");
-          toast({
-            title: "บันทึกประวัติสำเร็จ",
-            description: (
-              <div className="flex items-center gap-2">
-                <History className="h-4 w-4 text-primary flex-shrink-0 animate-[spin_1s_ease-in-out]" />
-                <span>
-                  บันทึกผลการตรวจจับแล้ว{" "}
-                  <a href="/history" className="underline font-medium hover:text-primary">
-                    ดูประวัติ →
-                  </a>
-                </span>
-              </div>
-            ),
-          });
+          // Show stats modal instead of simple toast
+          setShowStatsModal(true);
         }
       } catch (err) {
         console.error("Error saving detection history:", err);
@@ -805,9 +795,12 @@ const Index = () => {
                   ล้างผลลัพธ์
                 </Button>
               </div>
-            </>
+          </>
           )}
         </div>
+
+        {/* History Stats Modal */}
+        <HistoryStatsModal open={showStatsModal} onOpenChange={setShowStatsModal} />
 
         {/* Footer */}
         <footer className="mt-16 text-center text-muted-foreground text-sm">
