@@ -728,15 +728,6 @@ const Index = () => {
             <br />
             <span className="text-sm">โดย Smart AI Solution Co., Ltd.</span>
           </p>
-          <p className="mt-3 text-xs text-muted-foreground/80">
-            Diagnostic: API = <span className="font-mono">{API_BASE_URL}</span>
-            {lastRequestUrl ? (
-              <>
-                {" • "}
-                Last request = <span className="font-mono">{lastRequestUrl}</span>
-              </>
-            ) : null}
-          </p>
         </header>
 
         {/* Status Bar */}
