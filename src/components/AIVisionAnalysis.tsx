@@ -3,9 +3,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Scan, Grid3X3, Layers, Eye, EyeOff } from 'lucide-react';
+import { Loader2, Scan, Grid3X3, Layers, Eye, EyeOff, FileDown } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
+import { generatePDFReport } from '@/utils/pdfExport';
 
 interface Detection {
   label: string;
@@ -42,12 +43,14 @@ interface AnalysisResult {
 
 interface AIVisionAnalysisProps {
   imageUrl: string;
+  percentages?: Record<string, number>;
   onClose?: () => void;
 }
 
-const AIVisionAnalysis: React.FC<AIVisionAnalysisProps> = ({ imageUrl, onClose }) => {
+const AIVisionAnalysis: React.FC<AIVisionAnalysisProps> = ({ imageUrl, percentages, onClose }) => {
   const [activeTab, setActiveTab] = useState('classification');
   const [isLoading, setIsLoading] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [results, setResults] = useState<Record<string, AnalysisResult>>({});
   const [showOverlay, setShowOverlay] = useState(true);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -179,6 +182,30 @@ const AIVisionAnalysis: React.FC<AIVisionAnalysisProps> = ({ imageUrl, onClose }
     }
   };
 
+  const handleExportPDF = async () => {
+    setIsExporting(true);
+    try {
+      await generatePDFReport({
+        imageUrl,
+        results,
+        percentages
+      });
+      toast({
+        title: 'ส่งออก PDF สำเร็จ',
+        description: 'ไฟล์ถูกดาวน์โหลดแล้ว',
+      });
+    } catch (error) {
+      console.error('Export error:', error);
+      toast({
+        title: 'เกิดข้อผิดพลาด',
+        description: 'ไม่สามารถส่งออก PDF ได้',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   const currentResult = results[activeTab];
 
   return (
@@ -189,14 +216,25 @@ const AIVisionAnalysis: React.FC<AIVisionAnalysisProps> = ({ imageUrl, onClose }
             <Scan className="h-5 w-5 text-primary" />
             AI Vision Analysis
           </CardTitle>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setShowOverlay(!showOverlay)}
-          >
-            {showOverlay ? <Eye className="h-4 w-4 mr-1" /> : <EyeOff className="h-4 w-4 mr-1" />}
-            {showOverlay ? 'ซ่อน Overlay' : 'แสดง Overlay'}
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportPDF}
+              disabled={isExporting || Object.keys(results).length === 0}
+            >
+              {isExporting ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <FileDown className="h-4 w-4 mr-1" />}
+              ส่งออก PDF
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowOverlay(!showOverlay)}
+            >
+              {showOverlay ? <Eye className="h-4 w-4 mr-1" /> : <EyeOff className="h-4 w-4 mr-1" />}
+              {showOverlay ? 'ซ่อน' : 'แสดง'}
+            </Button>
+          </div>
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
