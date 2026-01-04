@@ -7,6 +7,7 @@ import ResultDisplay from "@/components/ResultDisplay";
 import DetectionStats from "@/components/DetectionStats";
 import AIAnalysis from "@/components/AIAnalysis";
 import HistoryStatsModal from "@/components/HistoryStatsModal";
+import ShareButtons from "@/components/ShareButtons";
 import UserMenu from "@/components/UserMenu";
 import { BackendStatus } from "@/components/BackendStatus";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -829,6 +830,7 @@ const Index = () => {
             <>
               <DetectionStats percentages={percentages} showChart={true} />
               <AIAnalysis percentages={percentages} imageUrl={imageSrc} />
+              <ShareButtons percentages={percentages} />
               <div className="flex justify-center">
                 <Button
                   variant="outline"
