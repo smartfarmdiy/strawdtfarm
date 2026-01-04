@@ -138,17 +138,17 @@ const HistoryStatsModal = ({ open, onOpenChange }: HistoryStatsModalProps) => {
           <div className="space-y-6">
             {/* Quick Stats */}
             <div className="grid grid-cols-3 gap-3">
-              <div className="text-center p-3 rounded-xl bg-primary/10">
+              <div className="text-center p-3 rounded-xl bg-primary/10 animate-fade-in" style={{ animationDelay: "0ms" }}>
                 <TrendingUp className="w-5 h-5 mx-auto mb-1 text-primary" />
                 <p className="text-2xl font-bold text-primary">{stats.total}</p>
                 <p className="text-xs text-muted-foreground">ทั้งหมด</p>
               </div>
-              <div className="text-center p-3 rounded-xl bg-green-500/10">
+              <div className="text-center p-3 rounded-xl bg-green-500/10 animate-fade-in" style={{ animationDelay: "100ms" }}>
                 <CheckCircle className="w-5 h-5 mx-auto mb-1 text-green-500" />
                 <p className="text-2xl font-bold text-green-500">{stats.healthy}</p>
                 <p className="text-xs text-muted-foreground">สุขภาพดี</p>
               </div>
-              <div className="text-center p-3 rounded-xl bg-red-500/10">
+              <div className="text-center p-3 rounded-xl bg-red-500/10 animate-fade-in" style={{ animationDelay: "200ms" }}>
                 <AlertTriangle className="w-5 h-5 mx-auto mb-1 text-red-500" />
                 <p className="text-2xl font-bold text-red-500">{stats.diseased}</p>
                 <p className="text-xs text-muted-foreground">พบโรค</p>
@@ -159,7 +159,7 @@ const HistoryStatsModal = ({ open, onOpenChange }: HistoryStatsModalProps) => {
             {pieData.length > 0 && (
               <div className="grid sm:grid-cols-2 gap-4">
                 {/* Pie Chart - Health vs Disease */}
-                <div className="p-4 rounded-xl bg-muted/50">
+                <div className="p-4 rounded-xl bg-muted/50 animate-scale-in" style={{ animationDelay: "150ms" }}>
                   <h4 className="text-sm font-medium mb-2 text-center">สัดส่วนสุขภาพ</h4>
                   <ChartContainer
                     config={{
@@ -177,6 +177,9 @@ const HistoryStatsModal = ({ open, onOpenChange }: HistoryStatsModalProps) => {
                           outerRadius={55}
                           paddingAngle={2}
                           dataKey="value"
+                          animationBegin={200}
+                          animationDuration={800}
+                          animationEasing="ease-out"
                         >
                           {pieData.map((entry, index) => (
                             <Cell key={`cell-${index}`} fill={entry.color} />
@@ -188,7 +191,7 @@ const HistoryStatsModal = ({ open, onOpenChange }: HistoryStatsModalProps) => {
                   </ChartContainer>
                   <div className="flex justify-center gap-4 text-xs mt-2">
                     {pieData.map((d, i) => (
-                      <div key={i} className="flex items-center gap-1">
+                      <div key={i} className="flex items-center gap-1 animate-fade-in" style={{ animationDelay: `${400 + i * 100}ms` }}>
                         <div
                           className="w-2 h-2 rounded-full"
                           style={{ backgroundColor: d.color }}
@@ -201,7 +204,7 @@ const HistoryStatsModal = ({ open, onOpenChange }: HistoryStatsModalProps) => {
 
                 {/* Bar Chart - Top Diseases */}
                 {stats.diseaseDistribution.length > 0 && (
-                  <div className="p-4 rounded-xl bg-muted/50">
+                  <div className="p-4 rounded-xl bg-muted/50 animate-scale-in" style={{ animationDelay: "250ms" }}>
                     <h4 className="text-sm font-medium mb-2 text-center">ที่ตรวจพบบ่อย</h4>
                     <ChartContainer
                       config={{
@@ -225,7 +228,13 @@ const HistoryStatsModal = ({ open, onOpenChange }: HistoryStatsModalProps) => {
                             axisLine={false}
                           />
                           <ChartTooltip content={<ChartTooltipContent />} />
-                          <Bar dataKey="count" radius={[0, 4, 4, 0]}>
+                          <Bar 
+                            dataKey="count" 
+                            radius={[0, 4, 4, 0]}
+                            animationBegin={300}
+                            animationDuration={600}
+                            animationEasing="ease-out"
+                          >
                             {stats.diseaseDistribution.slice(0, 3).map((_, index) => (
                               <Cell
                                 key={`cell-${index}`}
