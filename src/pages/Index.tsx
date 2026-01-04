@@ -103,6 +103,12 @@ const Index = () => {
   const [lastErrorDetail, setLastErrorDetail] = useState<string>("");
   const [isServerWaking, setIsServerWaking] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
+  const [countdown, setCountdown] = useState(0);
+  const retryTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const countdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const MAX_RETRIES = 3;
+  const RETRY_DELAY_SECONDS = 15;
 
   useEffect(() => {
     // eslint-disable-next-line no-console
@@ -284,6 +290,7 @@ const Index = () => {
             if (upstreamStatus === 502) {
               setIsServerWaking(true);
               setPendingFile(file);
+              setRetryCount(prev => prev + 1);
               setStatus("เซิร์ฟเวอร์กำลังเริ่มต้น กรุณารอสักครู่...");
               setIsProcessing(false);
               return;
@@ -337,13 +344,71 @@ const Index = () => {
     [toast, validateFile, checkRateLimit, saveDetectionHistory, navigate]
   );
 
+  // Clear retry timers
+  const clearRetryTimers = useCallback(() => {
+    if (retryTimerRef.current) {
+      clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
+    if (countdownIntervalRef.current) {
+      clearInterval(countdownIntervalRef.current);
+      countdownIntervalRef.current = null;
+    }
+  }, []);
+
   // Retry handler for server wake-up
   const handleRetry = useCallback(() => {
     if (pendingFile) {
+      clearRetryTimers();
       setIsServerWaking(false);
+      setCountdown(0);
       handleImageUpload(pendingFile);
     }
-  }, [pendingFile, handleImageUpload]);
+  }, [pendingFile, handleImageUpload, clearRetryTimers]);
+
+  // Cancel retry handler
+  const handleCancelRetry = useCallback(() => {
+    clearRetryTimers();
+    setIsServerWaking(false);
+    setPendingFile(null);
+    setRetryCount(0);
+    setCountdown(0);
+    setStatus("พร้อมใช้งาน");
+  }, [clearRetryTimers]);
+
+  // Auto-retry effect
+  useEffect(() => {
+    if (isServerWaking && pendingFile && retryCount <= MAX_RETRIES) {
+      // Start countdown
+      setCountdown(RETRY_DELAY_SECONDS);
+      
+      countdownIntervalRef.current = setInterval(() => {
+        setCountdown(prev => {
+          if (prev <= 1) {
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+
+      // Schedule auto-retry
+      retryTimerRef.current = setTimeout(() => {
+        if (retryCount < MAX_RETRIES) {
+          setIsServerWaking(false);
+          handleImageUpload(pendingFile);
+        }
+      }, RETRY_DELAY_SECONDS * 1000);
+
+      return () => clearRetryTimers();
+    }
+  }, [isServerWaking, pendingFile, retryCount, handleImageUpload, clearRetryTimers]);
+
+  // Reset retry count on successful upload
+  useEffect(() => {
+    if (hasResults) {
+      setRetryCount(0);
+    }
+  }, [hasResults]);
 
   const handleVideoUpload = useCallback(
     async (file: File) => {
@@ -575,17 +640,93 @@ const Index = () => {
                 <div className="w-4 h-4 rounded-full border-2 border-warning/30 border-t-warning animate-spin" />
                 <span className="text-sm font-medium">เซิร์ฟเวอร์กำลังเริ่มต้น กรุณารอสักครู่...</span>
               </div>
-              <p className="text-xs text-muted-foreground text-center max-w-md">
-                เซิร์ฟเวอร์อาจต้องใช้เวลา 1-2 นาทีในการเริ่มต้น เนื่องจากอยู่ในโหมดประหยัดพลังงาน
-              </p>
-              <Button
-                onClick={handleRetry}
-                variant="outline"
-                size="sm"
-                className="border-warning text-warning hover:bg-warning hover:text-warning-foreground"
-              >
-                ลองใหม่อีกครั้ง
-              </Button>
+              
+              {retryCount <= MAX_RETRIES ? (
+                <>
+                  <div className="flex items-center gap-2">
+                    <div className="relative w-12 h-12">
+                      <svg className="w-12 h-12 transform -rotate-90">
+                        <circle
+                          cx="24"
+                          cy="24"
+                          r="20"
+                          stroke="currentColor"
+                          strokeWidth="4"
+                          fill="none"
+                          className="text-warning/20"
+                        />
+                        <circle
+                          cx="24"
+                          cy="24"
+                          r="20"
+                          stroke="currentColor"
+                          strokeWidth="4"
+                          fill="none"
+                          strokeDasharray={125.6}
+                          strokeDashoffset={125.6 * (1 - countdown / RETRY_DELAY_SECONDS)}
+                          className="text-warning transition-all duration-1000"
+                        />
+                      </svg>
+                      <span className="absolute inset-0 flex items-center justify-center text-sm font-bold text-warning">
+                        {countdown}
+                      </span>
+                    </div>
+                    <div className="text-left">
+                      <p className="text-xs text-muted-foreground">
+                        ลองใหม่อัตโนมัติครั้งที่ {retryCount}/{MAX_RETRIES}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        ใน {countdown} วินาที...
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      onClick={handleRetry}
+                      variant="outline"
+                      size="sm"
+                      className="border-warning text-warning hover:bg-warning hover:text-warning-foreground"
+                    >
+                      ลองใหม่เดี๋ยวนี้
+                    </Button>
+                    <Button
+                      onClick={handleCancelRetry}
+                      variant="ghost"
+                      size="sm"
+                      className="text-muted-foreground hover:text-foreground"
+                    >
+                      ยกเลิก
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-xs text-destructive text-center max-w-md">
+                    ลองใหม่ครบ {MAX_RETRIES} ครั้งแล้ว เซิร์ฟเวอร์อาจไม่พร้อมใช้งานชั่วคราว
+                  </p>
+                  <div className="flex gap-2">
+                    <Button
+                      onClick={() => {
+                        setRetryCount(0);
+                        handleRetry();
+                      }}
+                      variant="outline"
+                      size="sm"
+                      className="border-warning text-warning hover:bg-warning hover:text-warning-foreground"
+                    >
+                      ลองใหม่อีกครั้ง
+                    </Button>
+                    <Button
+                      onClick={handleCancelRetry}
+                      variant="ghost"
+                      size="sm"
+                      className="text-muted-foreground hover:text-foreground"
+                    >
+                      ยกเลิก
+                    </Button>
+                  </div>
+                </>
+              )}
             </div>
           )}
         </div>
