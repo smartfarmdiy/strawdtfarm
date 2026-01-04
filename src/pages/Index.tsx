@@ -9,6 +9,7 @@ import AIAnalysis from "@/components/AIAnalysis";
 import HistoryStatsModal from "@/components/HistoryStatsModal";
 import ShareButtons from "@/components/ShareButtons";
 import PreAnalysisResult from "@/components/PreAnalysisResult";
+import StrawberryChat from "@/components/StrawberryChat";
 import UserMenu from "@/components/UserMenu";
 import { BackendStatus } from "@/components/BackendStatus";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -936,6 +937,8 @@ const Index = () => {
           </p>
         </footer>
       </div>
+      
+      <StrawberryChat />
     </div>
   );
 };
