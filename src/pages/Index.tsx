@@ -8,6 +8,7 @@ import DetectionStats from "@/components/DetectionStats";
 import AIAnalysis from "@/components/AIAnalysis";
 import UserMenu from "@/components/UserMenu";
 import { BackendStatus } from "@/components/BackendStatus";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
@@ -649,6 +650,7 @@ const Index = () => {
                 <VolumeX className="h-4 w-4 text-muted-foreground" />
               )}
             </Button>
+            <ThemeToggle />
           </div>
           
           <div
