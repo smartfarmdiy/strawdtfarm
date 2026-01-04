@@ -11,6 +11,7 @@ import { BackendStatus } from "@/components/BackendStatus";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { useSoundEffects } from "@/hooks/useSoundEffects";
 import { supabase } from "@/integrations/supabase/client";
 
 const API_BASE_URL = "https://strawbydetet.onrender.com";
@@ -93,6 +94,7 @@ const Index = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user, loading } = useAuth();
+  const { playSuccess, playError } = useSoundEffects();
   const [isProcessing, setIsProcessing] = useState(false);
   const [status, setStatus] = useState("พร้อมใช้งาน");
   const [imageSrc, setImageSrc] = useState<string>("");
@@ -317,6 +319,9 @@ const Index = () => {
           // Auto-save detection history
           await saveDetectionHistory(json.percentages, fullImageUrl);
 
+          // Play success sound
+          playSuccess();
+
           toast({
             title: "สำเร็จ!",
             description: "ตรวจจับสภาพสตรอว์เบอร์รี่เรียบร้อยแล้ว",
@@ -332,6 +337,10 @@ const Index = () => {
         console.error("[upload_image] failed", { uploadUrl, error });
         setStatus("เกิดข้อผิดพลาด");
         setLastErrorDetail(msg);
+
+        // Play error sound
+        playError();
+
         toast({
           title: "ข้อผิดพลาด",
           description: msg + (uploadUrl ? ` (URL: ${uploadUrl})` : ""),
@@ -341,7 +350,7 @@ const Index = () => {
         setIsProcessing(false);
       }
     },
-    [toast, validateFile, checkRateLimit, saveDetectionHistory, navigate]
+    [toast, validateFile, checkRateLimit, saveDetectionHistory, navigate, playSuccess, playError]
   );
 
   // Clear retry timers
