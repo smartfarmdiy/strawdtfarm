@@ -1,31 +1,36 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import { useTheme } from "next-themes";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, ArrowLeft, Camera, User, Mail, Save } from "lucide-react";
+import { Loader2, ArrowLeft, Camera, User, Mail, Save, Palette } from "lucide-react";
 import StrawberryIcon from "@/components/ui/StrawberryIcon";
 
 interface Profile {
   full_name: string | null;
   avatar_url: string | null;
   email: string | null;
+  theme_preference: string | null;
 }
 
 const ProfileSettings = () => {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { theme, setTheme } = useTheme();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [profile, setProfile] = useState<Profile>({
     full_name: "",
     avatar_url: null,
     email: "",
+    theme_preference: "system",
   });
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -49,17 +54,22 @@ const ProfileSettings = () => {
     try {
       const { data, error } = await supabase
         .from("profiles")
-        .select("full_name, avatar_url, email")
+        .select("full_name, avatar_url, email, theme_preference")
         .eq("id", user.id)
         .single();
 
       if (error) throw error;
 
+      const themeValue = data?.theme_preference || "system";
       setProfile({
         full_name: data?.full_name || "",
         avatar_url: data?.avatar_url || null,
         email: data?.email || user.email || "",
+        theme_preference: themeValue,
       });
+      
+      // Apply theme from database
+      setTheme(themeValue);
     } catch (error) {
       console.error("Error fetching profile:", error);
     } finally {
@@ -160,10 +170,14 @@ const ProfileSettings = () => {
         .from("profiles")
         .update({
           full_name: profile.full_name?.trim() || null,
+          theme_preference: profile.theme_preference,
         })
         .eq("id", user.id);
 
       if (error) throw error;
+      
+      // Apply theme
+      setTheme(profile.theme_preference || "system");
 
       toast({
         title: "บันทึกสำเร็จ!",
@@ -295,6 +309,32 @@ const ProfileSettings = () => {
               />
               <p className="text-xs text-muted-foreground">
                 อีเมลไม่สามารถเปลี่ยนแปลงได้
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="theme" className="flex items-center gap-2">
+                <Palette className="w-4 h-4 text-muted-foreground" />
+                ธีมแอปพลิเคชัน
+              </Label>
+              <Select
+                value={profile.theme_preference || "system"}
+                onValueChange={(value) =>
+                  setProfile((prev) => ({ ...prev, theme_preference: value }))
+                }
+                disabled={isSaving}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="เลือกธีม" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="light">☀️ สว่าง (Light)</SelectItem>
+                  <SelectItem value="dark">🌙 มืด (Dark)</SelectItem>
+                  <SelectItem value="system">🖥️ ตามระบบ (System)</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                เลือกธีมที่ต้องการใช้งาน
               </p>
             </div>
 
