@@ -8,6 +8,7 @@ import DetectionStats from "@/components/DetectionStats";
 import AIAnalysis from "@/components/AIAnalysis";
 import HistoryStatsModal from "@/components/HistoryStatsModal";
 import ShareButtons from "@/components/ShareButtons";
+import PreAnalysisResult from "@/components/PreAnalysisResult";
 import UserMenu from "@/components/UserMenu";
 import { BackendStatus } from "@/components/BackendStatus";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -110,6 +111,9 @@ const Index = () => {
   const [isServerWaking, setIsServerWaking] = useState(false);
   const [showStatsModal, setShowStatsModal] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [preAnalysis, setPreAnalysis] = useState<any>(null);
+  const [isPreAnalyzing, setIsPreAnalyzing] = useState(false);
+  const [pendingImageFile, setPendingImageFile] = useState<File | null>(null);
   const [retryCount, setRetryCount] = useState(0);
   const [countdown, setCountdown] = useState(0);
   const [soundEnabled, setSoundEnabled] = useState(() => {
@@ -279,22 +283,71 @@ const Index = () => {
     []
   );
 
-  const handleImageUpload = useCallback(
+  // Pre-analyze image with AI
+  const preAnalyzeImage = useCallback(
     async (file: File) => {
-      // Rate limit check
-      if (!checkRateLimit()) return;
+      setIsPreAnalyzing(true);
+      setPreAnalysis(null);
+      setPendingImageFile(file);
 
-      // Validate file before upload
-      const validationError = validateFile(file, ALLOWED_IMAGE_TYPES, MAX_IMAGE_SIZE);
-      if (validationError) {
-        toast({
-          title: "ไฟล์ไม่ถูกต้อง",
-          description: validationError,
-          variant: "destructive",
+      try {
+        // Convert file to base64
+        const reader = new FileReader();
+        const base64Promise = new Promise<string>((resolve, reject) => {
+          reader.onload = () => resolve(reader.result as string);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
         });
-        return;
-      }
+        const imageBase64 = await base64Promise;
 
+        const { data, error } = await supabase.functions.invoke("pre-analyze-image", {
+          body: { imageBase64 },
+        });
+
+        if (error) {
+          console.error("Pre-analysis error:", error);
+          // If pre-analysis fails, proceed without it
+          toast({
+            title: "ไม่สามารถวิเคราะห์เบื้องต้นได้",
+            description: "กำลังดำเนินการตรวจจับโดยตรง...",
+          });
+          await processImageUpload(file);
+          return;
+        }
+
+        if (data?.analysis) {
+          setPreAnalysis(data.analysis);
+        } else {
+          await processImageUpload(file);
+        }
+      } catch (err) {
+        console.error("Pre-analysis error:", err);
+        await processImageUpload(file);
+      } finally {
+        setIsPreAnalyzing(false);
+      }
+    },
+    [toast]
+  );
+
+  // Handle proceeding after pre-analysis
+  const handleProceedAfterPreAnalysis = useCallback(() => {
+    if (pendingImageFile) {
+      setPreAnalysis(null);
+      processImageUpload(pendingImageFile);
+    }
+  }, [pendingImageFile]);
+
+  // Cancel pre-analysis
+  const handleCancelPreAnalysis = useCallback(() => {
+    setPreAnalysis(null);
+    setPendingImageFile(null);
+    setIsPreAnalyzing(false);
+  }, []);
+
+  // Process image upload (actual detection)
+  const processImageUpload = useCallback(
+    async (file: File) => {
       setIsProcessing(true);
       setStatus("กำลังอัปโหลดภาพ...");
       setImageSrc("");
@@ -326,39 +379,36 @@ const Index = () => {
           body: formData,
         });
 
-          if (error) {
-            const anyErr = error as any;
-            const ctx = anyErr?.context;
+        if (error) {
+          const anyErr = error as any;
+          const ctx = anyErr?.context;
 
-            // Try to extract the JSON returned by the function when it fails
-            const upstreamStatus = ctx?.status ?? ctx?.upstream_status;
-            const upstreamError = ctx?.body?.error || ctx?.body?.message;
+          const upstreamStatus = ctx?.status ?? ctx?.upstream_status;
+          const upstreamError = ctx?.body?.error || ctx?.body?.message;
 
-            if (upstreamStatus === 401) {
-              // Session likely expired/invalid; force re-login
-              await supabase.auth.signOut();
-              navigate("/auth");
-              throw new Error("เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง");
-            }
-
-            // Handle 502 - server is waking up
-            if (upstreamStatus === 502) {
-              setIsServerWaking(true);
-              setPendingFile(file);
-              setRetryCount(prev => prev + 1);
-              setStatus("เซิร์ฟเวอร์กำลังเริ่มต้น กรุณารอสักครู่...");
-              setIsProcessing(false);
-              return;
-            }
-
-            const message =
-              upstreamError ||
-              (upstreamStatus ? `Edge Function error (HTTP ${upstreamStatus})` : null) ||
-              anyErr?.message ||
-              "เรียกใช้งานบริการไม่สำเร็จ";
-
-            throw new Error(message);
+          if (upstreamStatus === 401) {
+            await supabase.auth.signOut();
+            navigate("/auth");
+            throw new Error("เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง");
           }
+
+          if (upstreamStatus === 502) {
+            setIsServerWaking(true);
+            setPendingFile(file);
+            setRetryCount(prev => prev + 1);
+            setStatus("เซิร์ฟเวอร์กำลังเริ่มต้น กรุณารอสักครู่...");
+            setIsProcessing(false);
+            return;
+          }
+
+          const message =
+            upstreamError ||
+            (upstreamStatus ? `Edge Function error (HTTP ${upstreamStatus})` : null) ||
+            anyErr?.message ||
+            "เรียกใช้งานบริการไม่สำเร็จ";
+
+          throw new Error(message);
+        }
 
         const json = data as any;
 
@@ -369,10 +419,8 @@ const Index = () => {
           setPercentages(json.percentages);
           setHasResults(true);
 
-          // Auto-save detection history
           await saveDetectionHistory(json.percentages, fullImageUrl);
 
-          // Play success sound
           playSoundSuccess();
 
           toast({
@@ -391,7 +439,6 @@ const Index = () => {
         setStatus("เกิดข้อผิดพลาด");
         setLastErrorDetail(msg);
 
-        // Play error sound
         playSoundError();
 
         toast({
@@ -401,10 +448,34 @@ const Index = () => {
         });
       } finally {
         setIsProcessing(false);
+        setPendingImageFile(null);
       }
     },
-    [toast, validateFile, checkRateLimit, saveDetectionHistory, navigate, playSoundSuccess, playSoundError]
+    [toast, navigate, playSoundSuccess, playSoundError, saveDetectionHistory]
   );
+
+  const handleImageUpload = useCallback(
+    async (file: File) => {
+      // Rate limit check
+      if (!checkRateLimit()) return;
+
+      // Validate file before upload
+      const validationError = validateFile(file, ALLOWED_IMAGE_TYPES, MAX_IMAGE_SIZE);
+      if (validationError) {
+        toast({
+          title: "ไฟล์ไม่ถูกต้อง",
+          description: validationError,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Start pre-analysis
+      await preAnalyzeImage(file);
+    },
+    [toast, validateFile, checkRateLimit, preAnalyzeImage]
+  );
+
 
   // Clear retry timers
   const clearRetryTimers = useCallback(() => {
@@ -815,8 +886,18 @@ const Index = () => {
             onImageUpload={handleImageUpload}
             onVideoUpload={handleVideoUpload}
             onCameraStart={handleCameraStart}
-            isProcessing={isProcessing}
+            isProcessing={isProcessing || isPreAnalyzing}
           />
+
+          {/* Pre-Analysis Result */}
+          {(isPreAnalyzing || preAnalysis) && (
+            <PreAnalysisResult
+              analysis={preAnalysis}
+              isLoading={isPreAnalyzing}
+              onProceed={handleProceedAfterPreAnalysis}
+              onCancel={handleCancelPreAnalysis}
+            />
+          )}
 
           <ResultDisplay
             imageSrc={imageSrc}

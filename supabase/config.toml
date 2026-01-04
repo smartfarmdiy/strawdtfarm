@@ -3,6 +3,9 @@ project_id = "bvvkjzesjyvnhqmnypgv"
 [functions.analyze-disease]
 verify_jwt = true
 
+[functions.pre-analyze-image]
+verify_jwt = true
+
 # Public function: used as a CORS-safe proxy to the Render backend.
 # Authentication is optional and will be forwarded upstream when present.
 [functions.proxy-upload-image]
