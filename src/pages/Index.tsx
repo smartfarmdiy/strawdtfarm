@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Leaf, AlertCircle, CheckCircle2, History } from "lucide-react";
+import { Leaf, AlertCircle, CheckCircle2, History, Volume2, VolumeX } from "lucide-react";
 import StrawberryIcon from "@/components/ui/StrawberryIcon";
 import UploadZone from "@/components/UploadZone";
 import ResultDisplay from "@/components/ResultDisplay";
@@ -107,6 +107,24 @@ const Index = () => {
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [retryCount, setRetryCount] = useState(0);
   const [countdown, setCountdown] = useState(0);
+  const [soundEnabled, setSoundEnabled] = useState(() => {
+    const saved = localStorage.getItem("soundEnabled");
+    return saved !== null ? JSON.parse(saved) : true;
+  });
+
+  // Save sound preference to localStorage
+  useEffect(() => {
+    localStorage.setItem("soundEnabled", JSON.stringify(soundEnabled));
+  }, [soundEnabled]);
+
+  // Wrapper functions for conditional sound playback
+  const playSoundSuccess = useCallback(() => {
+    if (soundEnabled) playSuccess();
+  }, [soundEnabled, playSuccess]);
+
+  const playSoundError = useCallback(() => {
+    if (soundEnabled) playError();
+  }, [soundEnabled, playError]);
   const retryTimerRef = useRef<NodeJS.Timeout | null>(null);
   const countdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const MAX_RETRIES = 3;
@@ -320,7 +338,7 @@ const Index = () => {
           await saveDetectionHistory(json.percentages, fullImageUrl);
 
           // Play success sound
-          playSuccess();
+          playSoundSuccess();
 
           toast({
             title: "สำเร็จ!",
@@ -339,7 +357,7 @@ const Index = () => {
         setLastErrorDetail(msg);
 
         // Play error sound
-        playError();
+        playSoundError();
 
         toast({
           title: "ข้อผิดพลาด",
@@ -350,7 +368,7 @@ const Index = () => {
         setIsProcessing(false);
       }
     },
-    [toast, validateFile, checkRateLimit, saveDetectionHistory, navigate, playSuccess, playError]
+    [toast, validateFile, checkRateLimit, saveDetectionHistory, navigate, playSoundSuccess, playSoundError]
   );
 
   // Clear retry timers
@@ -615,8 +633,23 @@ const Index = () => {
 
         {/* Status Bar */}
         <div className="flex flex-col items-center justify-center gap-2 mb-8">
-          {/* Backend Status */}
-          <BackendStatus />
+          {/* Backend Status and Sound Toggle */}
+          <div className="flex items-center gap-3">
+            <BackendStatus />
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setSoundEnabled(!soundEnabled)}
+              className="h-9 w-9 rounded-full"
+              title={soundEnabled ? "ปิดเสียงแจ้งเตือน" : "เปิดเสียงแจ้งเตือน"}
+            >
+              {soundEnabled ? (
+                <Volume2 className="h-4 w-4 text-primary" />
+              ) : (
+                <VolumeX className="h-4 w-4 text-muted-foreground" />
+              )}
+            </Button>
+          </div>
           
           <div
             className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all ${
