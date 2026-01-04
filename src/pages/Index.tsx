@@ -732,9 +732,8 @@ const Index = () => {
 
         {/* Status Bar */}
         <div className="flex flex-col items-center justify-center gap-2 mb-8">
-          {/* Backend Status and Sound Toggle */}
+          {/* Sound Toggle and Theme Toggle */}
           <div className="flex items-center gap-3">
-            <BackendStatus />
             <Button
               variant="ghost"
               size="icon"
