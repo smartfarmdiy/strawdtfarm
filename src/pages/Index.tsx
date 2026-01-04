@@ -12,12 +12,13 @@ import PreAnalysisResult from "@/components/PreAnalysisResult";
 import StrawberryChat from "@/components/StrawberryChat";
 import AIVisionAnalysis from "@/components/AIVisionAnalysis";
 import UserMenu from "@/components/UserMenu";
-import { BackendStatus } from "@/components/BackendStatus";
+import LanguageToggle from "@/components/LanguageToggle";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useSoundEffects } from "@/hooks/useSoundEffects";
+import { useLanguage } from "@/hooks/useLanguage";
 import { supabase } from "@/integrations/supabase/client";
 import confetti from "canvas-confetti";
 
@@ -101,6 +102,7 @@ const Index = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user, loading } = useAuth();
+  const { t } = useLanguage();
   const { playSuccess, playError } = useSoundEffects();
   const [isProcessing, setIsProcessing] = useState(false);
   const [status, setStatus] = useState("พร้อมใช้งาน");
@@ -720,13 +722,13 @@ const Index = () => {
             <Leaf className="w-8 h-8 text-primary animate-float" style={{ animationDelay: "1s" }} />
           </div>
           <h1 className="text-4xl md:text-5xl font-bold mb-3">
-            <span className="gradient-text">Strawberry</span>{" "}
-            <span className="text-foreground">Detection</span>
+            <span className="gradient-text">{t('appTitle').split(' ')[0]}</span>{" "}
+            <span className="text-foreground">{t('appTitle').split(' ')[1]}</span>
           </h1>
           <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-            ระบบตรวจจับสภาพสตรอว์เบอร์รี่อัจฉริยะด้วย AI
+            {t('appSubtitle')}
             <br />
-            <span className="text-sm">โดย Smart AI Solution Co., Ltd.</span>
+            <span className="text-sm">{t('companyName')}</span>
           </p>
         </header>
 
@@ -747,6 +749,7 @@ const Index = () => {
                 <VolumeX className="h-4 w-4 text-muted-foreground" />
               )}
             </Button>
+            <LanguageToggle />
             <ThemeToggle />
           </div>
           
@@ -923,10 +926,8 @@ const Index = () => {
 
         {/* Footer */}
         <footer className="mt-16 text-center text-muted-foreground text-sm">
-          <p>© 2025 Smart AI Solution Co., Ltd. All rights reserved.</p>
-          <p className="mt-1">
-            Powered by YOLO Object Detection
-          </p>
+          <p>{t('copyright')}</p>
+          <p className="mt-1">{t('poweredBy')}</p>
         </footer>
       </div>
       
