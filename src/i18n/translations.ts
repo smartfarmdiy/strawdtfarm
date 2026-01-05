@@ -59,6 +59,9 @@ export const translations = {
     blurRadius: "รัศมีการกระจาย",
     critical: "วิกฤต",
     heatMapFromPercentages: "Heat map แสดงจากข้อมูลเปอร์เซ็นต์การตรวจจับ",
+    animationSpeed: "ความเร็วแอนิเมชัน",
+    pause: "หยุด",
+    play: "เล่น",
     
     // AI Analysis
     aiAnalysisTitle: "วิเคราะห์เชิงลึกด้วย AI",
@@ -168,6 +171,9 @@ export const translations = {
     blurRadius: "Spread Radius",
     critical: "Critical",
     heatMapFromPercentages: "Heat map generated from detection percentages",
+    animationSpeed: "Animation Speed",
+    pause: "Pause",
+    play: "Play",
     
     // AI Analysis
     aiAnalysisTitle: "AI Deep Analysis",
