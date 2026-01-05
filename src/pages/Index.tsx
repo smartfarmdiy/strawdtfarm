@@ -11,6 +11,7 @@ import ShareButtons from "@/components/ShareButtons";
 import PreAnalysisResult from "@/components/PreAnalysisResult";
 import StrawberryChat from "@/components/StrawberryChat";
 import AIVisionAnalysis from "@/components/AIVisionAnalysis";
+import HeatMapOverlay from "@/components/HeatMapOverlay";
 import UserMenu from "@/components/UserMenu";
 import LanguageToggle from "@/components/LanguageToggle";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -905,6 +906,7 @@ const Index = () => {
           {hasResults && (
             <>
               <DetectionStats percentages={percentages} showChart={true} />
+              {imageSrc && <HeatMapOverlay imageUrl={imageSrc} percentages={percentages} />}
               {imageSrc && <AIVisionAnalysis imageUrl={imageSrc} percentages={percentages} />}
               <AIAnalysis percentages={percentages} imageUrl={imageSrc} />
               <ShareButtons percentages={percentages} imageUrl={imageSrc} />

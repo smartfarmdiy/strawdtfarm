@@ -53,6 +53,13 @@ export const translations = {
     totalArea: "พื้นที่รวม",
     recommendations: "คำแนะนำ",
     
+    // Heat Map
+    heatMap: "Heat Map ความรุนแรง",
+    intensity: "ความเข้ม",
+    blurRadius: "รัศมีการกระจาย",
+    critical: "วิกฤต",
+    heatMapFromPercentages: "Heat map แสดงจากข้อมูลเปอร์เซ็นต์การตรวจจับ",
+    
     // AI Analysis
     aiAnalysisTitle: "วิเคราะห์เชิงลึกด้วย AI",
     analyzeWithAI: "วิเคราะห์ด้วย AI",
@@ -154,6 +161,13 @@ export const translations = {
     affectedArea: "Affected areas",
     totalArea: "Total area",
     recommendations: "Recommendations",
+    
+    // Heat Map
+    heatMap: "Severity Heat Map",
+    intensity: "Intensity",
+    blurRadius: "Spread Radius",
+    critical: "Critical",
+    heatMapFromPercentages: "Heat map generated from detection percentages",
     
     // AI Analysis
     aiAnalysisTitle: "AI Deep Analysis",
