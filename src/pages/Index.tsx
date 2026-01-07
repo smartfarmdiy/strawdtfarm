@@ -399,11 +399,13 @@ const Index = () => {
             throw new Error("เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง");
           }
 
-          if (upstreamStatus === 502) {
+          if (upstreamStatus === 502 || upstreamStatus === 503) {
             setIsServerWaking(true);
             setPendingFile(file);
             setRetryCount(prev => prev + 1);
-            setStatus("เซิร์ฟเวอร์กำลังเริ่มต้น กรุณารอสักครู่...");
+            setStatus(upstreamStatus === 503 
+              ? "เซิร์ฟเวอร์ถูกระงับชั่วคราว กำลังพยายามเชื่อมต่อใหม่..." 
+              : "เซิร์ฟเวอร์กำลังเริ่มต้น กรุณารอสักครู่...");
             setIsProcessing(false);
             return;
           }
