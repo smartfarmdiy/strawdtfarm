@@ -12,6 +12,7 @@ import PreAnalysisResult from "@/components/PreAnalysisResult";
 import StrawberryChat from "@/components/StrawberryChat";
 import AIVisionAnalysis from "@/components/AIVisionAnalysis";
 import HeatMapOverlay from "@/components/HeatMapOverlay";
+import HeatMapComparison, { HeatMapData } from "@/components/HeatMapComparison";
 import UserMenu from "@/components/UserMenu";
 import LanguageToggle from "@/components/LanguageToggle";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -121,6 +122,7 @@ const Index = () => {
   const [pendingImageFile, setPendingImageFile] = useState<File | null>(null);
   const [retryCount, setRetryCount] = useState(0);
   const [countdown, setCountdown] = useState(0);
+  const [heatMapHistory, setHeatMapHistory] = useState<HeatMapData[]>([]);
   const [soundEnabled, setSoundEnabled] = useState(() => {
     const saved = localStorage.getItem("soundEnabled");
     return saved !== null ? JSON.parse(saved) : true;
@@ -423,6 +425,16 @@ const Index = () => {
           setImageSrc(fullImageUrl);
           setPercentages(json.percentages);
           setHasResults(true);
+
+          // Add to heat map history for comparison
+          const newHeatMapData: HeatMapData = {
+            id: `hm-${Date.now()}`,
+            imageUrl: fullImageUrl,
+            percentages: json.percentages,
+            timestamp: new Date(),
+            label: `ภาพที่ ${heatMapHistory.length + 1}`
+          };
+          setHeatMapHistory(prev => [...prev.slice(-9), newHeatMapData]);
 
           await saveDetectionHistory(json.percentages, fullImageUrl);
 
@@ -907,6 +919,12 @@ const Index = () => {
             <>
               <DetectionStats percentages={percentages} showChart={true} />
               {imageSrc && <HeatMapOverlay imageUrl={imageSrc} percentages={percentages} />}
+              {imageSrc && heatMapHistory.length > 1 && (
+                <HeatMapComparison 
+                  initialData={heatMapHistory[heatMapHistory.length - 1]}
+                  savedHeatMaps={heatMapHistory}
+                />
+              )}
               {imageSrc && <AIVisionAnalysis imageUrl={imageSrc} percentages={percentages} />}
               <AIAnalysis percentages={percentages} imageUrl={imageSrc} />
               <ShareButtons percentages={percentages} imageUrl={imageSrc} />
