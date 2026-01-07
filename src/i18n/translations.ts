@@ -62,6 +62,10 @@ export const translations = {
     animationSpeed: "ความเร็วแอนิเมชัน",
     pause: "หยุด",
     play: "เล่น",
+    comparisonMode: "โหมดเปรียบเทียบ Heat Map",
+    selectToCompare: "เลือกภาพเพื่อเปรียบเทียบ:",
+    clearAll: "ล้างทั้งหมด",
+    addToCompare: "เพิ่มเปรียบเทียบ",
     
     // AI Analysis
     aiAnalysisTitle: "วิเคราะห์เชิงลึกด้วย AI",
@@ -174,6 +178,10 @@ export const translations = {
     animationSpeed: "Animation Speed",
     pause: "Pause",
     play: "Play",
+    comparisonMode: "Heat Map Comparison Mode",
+    selectToCompare: "Select images to compare:",
+    clearAll: "Clear All",
+    addToCompare: "Add to Compare",
     
     // AI Analysis
     aiAnalysisTitle: "AI Deep Analysis",
